@@ -1,0 +1,3454 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu interactif de révision sur les incoterms</title>
+    <style>
+        /* --- STYLE GÉNÉRAL --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        h1 {
+            color: #0056b3;
+            text-align: center;
+        }
+        #game-container {
+            width: 100%;
+            max-width: 1600px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-top: 20px;
+            overflow-x: auto;
+            transition: opacity 0.3s, pointer-events 0.3s;
+        }
+        #game-container.disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        
+        /* Désactivation uniquement de la zone de jeu lors de la correction */
+        .game-area-disabled {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        /* --- En-tête avec score et progression --- */
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+        #score-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 15px;
+            background-color: #e9ecef;
+            border-radius: 8px;
+        }
+        .score-label {
+            font-size: 0.8em;
+            color: #6c757d;
+        }
+        .score-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #0056b3;
+        }
+        #progress-container {
+            flex-grow: 1;
+            max-width: 400px;
+            margin: 0 20px;
+        }
+        #progress-bar {
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        #progress-fill {
+            height: 100%;
+            background-color: #28a745;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        /* --- SECTION SCÉNARIO --- */
+        #scenario {
+            background-color: #e7f3ff;
+            border-left: 5px solid #0056b3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        #scenario h2 {
+            margin-top: 0;
+            color: #0056b3;
+        }
+
+        /* --- ZONE DES ÉLÉMENTS À GLISSER (TOOLBOX) --- */
+        #toolbox {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            min-height: 80px;
+        }
+        .draggable-item {
+            background-color: #fff;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            padding: 5px 8px;
+            cursor: grab;
+            text-align: center;
+            font-size: 1.1em;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 80px;
+            user-select: none;
+        }
+        .draggable-item .icon { font-size: 1.5em; }
+        .draggable-item .label { font-size: 0.7em; margin-top: 2px; }
+        .draggable-item:hover { transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .draggable-item.dragging { opacity: 0.5; cursor: grabbing; }
+
+        /* --- PLATEAU DE JEU (CHAÎNE LOGISTIQUE) --- */
+        #logistics-chain-wrapper {
+            position: relative;
+            padding: 10px 0;
+            margin-bottom: 20px;
+        }
+        #logistics-chain {
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            margin: 20px 0;
+            border-top: 3px solid #333;
+            border-bottom: 3px solid #333;
+            min-width: 1400px;
+        }
+        .chain-point { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            width: 70px; 
+            text-align: center; 
+        }
+        .chain-point .icon { font-size: 2em; margin-bottom: 5px; }
+        .chain-point .label { font-size: 0.8em; color: #666; }
+        .drop-zone {
+            min-height: 60px; 
+            width: 70px;
+            border: 2px dashed transparent; 
+            border-radius: 8px; 
+            margin: 5px;
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .drop-zone.drag-over { 
+            background-color: #e7f3ff; 
+            border-color: #007bff; 
+        }
+        .chain-point .drop-zone .draggable-item { 
+            cursor: default; 
+            transform: scale(0.9); 
+        }
+
+        /* --- ZONES GÉOGRAPHIQUES --- */
+        #logistics-zones {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .zone {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 1.2em;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            transition: width 0.1s, left 0.1s;
+        }
+        
+        /* --- POIGNÉES DE REDIMENSIONNEMENT --- */
+        .resize-handle {
+            position: absolute;
+            top: 0;
+            width: 10px;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.1);
+            cursor: ew-resize;
+            pointer-events: all;
+            z-index: 2;
+            transform: translateX(-50%);
+        }
+        .resize-handle:hover {
+            background-color: rgba(0, 0, 0, 0.3);
+        }
+
+        /* --- NUMÉROTATION DES ÉTAPES --- */
+        #step-numbers-container {
+            position: absolute;
+            bottom: -30px;
+            left: 0;
+            width: 100%;
+            height: 25px;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .step-number {
+            position: absolute;
+            width: 70px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #0056b3;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 4px;
+            padding: 2px 4px;
+        }
+
+        /* --- CURSEURS DE TRANSFERT (nouveaux design compact) --- */
+        #transfer-cursors-container-v24 {
+            position: relative;
+            width: 100%;
+            height: 100px;
+            margin-top: 15px;
+            pointer-events: none;
+            z-index: 12;
+        }
+        .transfer-cursor-v24 {
+            position: absolute;
+            pointer-events: auto;
+            cursor: grab;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s;
+            transform: translateX(-50%); /* Centre le curseur sur sa position */
+        }
+        .transfer-cursor-v24:hover {
+            transform: translateX(-50%) translateY(-2px);
+        }
+        .transfer-cursor-v24:active {
+            cursor: grabbing;
+        }
+        
+        /* Ligne verticale du curseur */
+        .cursor-line {
+            width: 4px;
+            height: 70px;
+            border-radius: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        /* Badge compact en haut */
+        .cursor-badge {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+            border: 3px solid white;
+        }
+        
+        /* Label en bas */
+        .cursor-label-bottom {
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+            white-space: nowrap;
+            background: white;
+            padding: 3px 6px;
+            border-radius: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+        
+        /* Styles spécifiques risque */
+        #risk-cursor-v24 .cursor-line {
+            background: linear-gradient(to bottom, #ff6b6b, #dc3545);
+        }
+        #risk-cursor-v24 .cursor-badge {
+            background: linear-gradient(135deg, #ff6b6b, #dc3545);
+            color: white;
+        }
+        #risk-cursor-v24 .cursor-label-bottom {
+            color: #dc3545;
+            border: 1px solid #dc3545;
+        }
+        
+        /* Styles spécifiques frais */
+        #cost-cursor-v24 .cursor-line {
+            background: linear-gradient(to bottom, #ffd93d, #ffc107);
+        }
+        #cost-cursor-v24 .cursor-badge {
+            background: linear-gradient(135deg, #ffd93d, #ffc107);
+            color: #333;
+        }
+        #cost-cursor-v24 .cursor-label-bottom {
+            color: #f39c12;
+            border: 1px solid #f39c12;
+        }
+        
+        /* Décalage pour permettre le chevauchement visuel */
+        #risk-cursor-v24 .cursor-badge {
+            margin-right: 12px; /* Décale légèrement à gauche */
+        }
+        #cost-cursor-v24 .cursor-badge {
+            margin-left: 12px; /* Décale légèrement à droite */
+        }
+
+        /* --- BOUTONS ET FEEDBACK --- */
+        #action-area { 
+            text-align: center; 
+            margin-top: 40px; 
+        }
+        .action-btn {
+            color: white; 
+            border: none; 
+            padding: 12px 25px; 
+            font-size: 1em;
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: background-color 0.3s; 
+            margin: 0 10px;
+        }
+        #validate-btn { background-color: #28a745; }
+        #validate-btn:hover { background-color: #218838; }
+        #new-game-btn { background-color: #17a2b8; }
+        #new-game-btn:hover { background-color: #138496; }
+        #correction-btn { background-color: #6c757d; display: none; }
+        #correction-btn:hover { background-color: #5a6268; }
+        #hint-btn { background-color: #ffc107; }
+        #hint-btn:hover { background-color: #e0a800; }
+        #tutorial-btn { background-color: #6f42c1; }
+        #tutorial-btn:hover { background-color: #5a32a3; }
+        #examples-btn { background-color: #fd7e14; }
+        #examples-btn:hover { background-color: #e86c00; }
+        
+        #feedback {
+            margin-top: 20px; 
+            padding: 15px; 
+            border-radius: 8px;
+            font-weight: bold; 
+            display: none; 
+            text-align: left;
+        }
+        #feedback.success { 
+            background-color: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb; 
+            display: block; 
+        }
+        #feedback.error { 
+            background-color: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb; 
+            display: block; 
+        }
+        #feedback.hint { 
+            background-color: #fff3cd; 
+            color: #856404; 
+            border: 1px solid #ffeeba; 
+            display: block; 
+        }
+        #feedback.correction { 
+            background-color: #d1ecf1; 
+            color: #0c5460; 
+            border: 1px solid #bee5eb; 
+            display: block; 
+        }
+
+        /* --- Fenêtre modale pour les tutoriels --- */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            overflow: auto;
+        }
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 20px;
+            border-radius: 12px;
+            width: 80%;
+            max-width: 800px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            animation: modalopen 0.4s;
+        }
+        @keyframes modalopen {
+            from {opacity: 0; transform: translateY(-50px);}
+            to {opacity: 1; transform: translateY(0);}
+        }
+        .close-modal {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close-modal:hover, .close-modal:focus {
+            color: black;
+        }
+        .tutorial-step {
+            display: none;
+        }
+        .tutorial-step.active {
+            display: block;
+        }
+        .tutorial-navigation {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        .tutorial-btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #0056b3;
+            color: white;
+        }
+        .tutorial-btn:hover {
+            background-color: #004494;
+        }
+        .tutorial-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        /* --- Animations --- */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .pulse {
+            animation: pulse 1s infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        /* --- Boutons de gestion de sauvegarde --- */
+        #save-load-area {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+        .save-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .save-btn:hover {
+            transform: translateY(-2px);
+        }
+        #save-json-btn { background-color: #28a745; color: white; }
+        #save-json-btn:hover { background-color: #218838; }
+        #load-json-btn { background-color: #17a2b8; color: white; }
+        #load-json-btn:hover { background-color: #138496; }
+        #export-pdf-btn { background-color: #dc3545; color: white; }
+        #export-pdf-btn:hover { background-color: #c82333; }
+        #clear-history-btn { background-color: #6c757d; color: white; }
+        #clear-history-btn:hover { background-color: #5a6268; }
+        .save-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        #history-count {
+            font-size: 0.85em;
+            color: #6c757d;
+            padding: 5px 10px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+        }
+        #json-file-input {
+            display: none;
+        }
+
+        /* --- Modal d'exemples pédagogiques --- */
+        #examples-modal .modal-content {
+            max-width: 1400px;
+            width: 98%;
+        }
+        #examples-modal h2 {
+            color: #fd7e14;
+            margin-bottom: 20px;
+        }
+        .example-selector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        .example-selector-btn {
+            padding: 12px 20px;
+            border: 2px solid #fd7e14;
+            background-color: white;
+            color: #fd7e14;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: all 0.3s;
+        }
+        .example-selector-btn:hover {
+            background-color: #fff3e6;
+        }
+        .example-selector-btn.active {
+            background-color: #fd7e14;
+            color: white;
+        }
+        .example-scenario {
+            background-color: #fff3e6;
+            border-left: 5px solid #fd7e14;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .example-scenario h3 {
+            margin-top: 0;
+            color: #fd7e14;
+        }
+        #example-chain-container {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+        #example-chain {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 6px;
+            min-height: 140px;
+        }
+        /* Visuels exportateur/importateur aux extrémités */
+        .example-endpoint {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            width: 80px;
+            min-width: 80px;
+            padding: 8px 4px;
+            text-align: center;
+        }
+        .example-endpoint .endpoint-icon {
+            font-size: 2.5em;
+            margin-bottom: 8px;
+        }
+        .example-endpoint .endpoint-label {
+            font-size: 0.7em;
+            color: #333;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+        .example-endpoint.student {
+            color: #0056b3;
+        }
+        .example-endpoint.partner {
+            color: #6c757d;
+        }
+        .example-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            width: 75px;
+            min-width: 75px;
+            background-color: white;
+            border: 2px solid #28a745;
+            border-radius: 10px;
+            padding: 8px 4px 12px 4px;
+            text-align: center;
+            opacity: 0;
+            transform: scale(0.5) translateY(20px);
+            transition: all 0.5s ease-out;
+            min-height: 105px;
+        }
+        .example-step.visible {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        .example-step.highlight {
+            animation: stepHighlight 0.8s ease-out;
+            box-shadow: 0 0 15px rgba(40, 167, 69, 0.5);
+        }
+        @keyframes stepHighlight {
+            0% { transform: scale(1.2); background-color: #d4edda; }
+            100% { transform: scale(1); background-color: white; }
+        }
+        .example-step .step-number {
+            position: static;
+            width: auto;
+            background-color: transparent;
+            padding: 0;
+            font-size: 0.65em;
+            color: #0056b3;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .example-step .step-icon {
+            font-size: 1.8em;
+            margin-bottom: 10px;
+        }
+        .example-step .step-label {
+            font-size: 0.55em;
+            color: #333;
+            line-height: 1.2;
+        }
+        #example-explanation {
+            background-color: #e7f3ff;
+            border-left: 5px solid #0056b3;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+            min-height: 60px;
+        }
+        #example-explanation p {
+            margin: 0;
+        }
+        .example-transfer-info {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .transfer-badge {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .transfer-badge.risk {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 2px solid #dc3545;
+        }
+        .transfer-badge.cost {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 2px solid #ffc107;
+        }
+        .example-actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+        .example-action-btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+        #start-example-btn {
+            background-color: #28a745;
+            color: white;
+        }
+        #start-example-btn:hover {
+            background-color: #218838;
+        }
+        #start-example-btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        #pause-example-btn {
+            background-color: #ffc107;
+            color: #333;
+        }
+        #pause-example-btn:hover {
+            background-color: #e0a800;
+        }
+        #reset-example-btn {
+            background-color: #17a2b8;
+            color: white;
+        }
+        #reset-example-btn:hover {
+            background-color: #138496;
+        }
+        #start-game-btn {
+            background-color: #fd7e14;
+            color: white;
+        }
+        #start-game-btn:hover {
+            background-color: #e86c00;
+        }
+        .example-progress {
+            text-align: center;
+            margin: 15px 0;
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 768px) {
+            #game-header {
+                flex-direction: column;
+                gap: 15px;
+            }
+            #progress-container {
+                max-width: 100%;
+                margin: 0;
+            }
+            .draggable-item {
+                width: 70px;
+                font-size: 0.9em;
+            }
+            .draggable-item .icon {
+                font-size: 1.2em;
+            }
+            .draggable-item .label {
+                font-size: 0.6em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="item-templates" style="display: none;">
+        <div class="draggable-item" draggable="true" data-step="1"><span class="icon">📦</span><span class="label">Emballage</span></div>
+        <div class="draggable-item" draggable="true" data-step="2"><span class="icon">📋</span><span class="label">Formalités douane export</span></div>
+        <div class="draggable-item" draggable="true" data-step="3"><span class="icon">⬆️</span><span class="label">Chargement Pré-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="4"><span class="icon">🚚</span><span class="label">Transport Pré-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="5"><span class="icon">⬇️</span><span class="label">Déchargement Pré-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="6"><span class="icon">⬆️</span><span class="label">Chargement Principal</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="road"><span class="icon">🚚</span><span class="label">Transport Principal (Camion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="air"><span class="icon">✈️</span><span class="label">Transport Principal (Avion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="sea"><span class="icon">🚢</span><span class="label">Transport Principal (Bateau)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="sea-air"><span class="icon">🚢✈️</span><span class="label">Transport Principal (Bateau / Avion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="sea-road"><span class="icon">🚢🚚</span><span class="label">Transport Principal (Bateau / Camion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="air-road"><span class="icon">✈️🚚</span><span class="label">Transport Principal (Avion / Camion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="7" data-transport="all"><span class="icon">🚢✈️🚚</span><span class="label">Transport Principal (Bateau / Avion / Camion)</span></div>
+        <div class="draggable-item" draggable="true" data-step="8"><span class="icon">🛡️</span><span class="label">Assurance</span></div>
+        <div class="draggable-item" draggable="true" data-step="9"><span class="icon">⬇️</span><span class="label">Déchargement Principal</span></div>
+        <div class="draggable-item" draggable="true" data-step="10"><span class="icon">⬆️</span><span class="label">Chargement Post-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="11"><span class="icon">🚚</span><span class="label">Transport Post-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="12"><span class="icon">⬇️</span><span class="label">Déchargement Post-ach.</span></div>
+        <div class="draggable-item" draggable="true" data-step="13"><span class="icon">📄</span><span class="label">Formalités douane import</span></div>
+        <div class="draggable-item" draggable="true" data-step="14"><span class="icon">💰</span><span class="label">Droits et taxes import</span></div>
+    </div>
+
+    <h1>Jeu interactif de révision sur les incoterms</h1>
+    
+    <div id="game-container">
+        <div id="game-header">
+            <div id="score-container">
+                <div class="score-item">
+                    <span class="score-label">Score</span>
+                    <span class="score-value" id="score-value">0</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">Série</span>
+                    <span class="score-value" id="streak-value">0</span>
+                </div>
+            </div>
+            
+            <div id="progress-container">
+                <div class="score-label">Progression: <span id="progress-text">0/??</span></div>
+                <div id="progress-bar">
+                    <div id="progress-fill"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="scenario">
+            <h2>Votre Situation</h2>
+            <p id="scenario-text">Chargement...</p>
+        </div>
+        
+        <h3>Étapes logistiques dont vous êtes responsable</h3>
+        
+        <div id="game-play-area">
+            <div id="toolbox"></div>
+            
+            <div id="logistics-chain-wrapper">
+                <div id="logistics-chain"></div>
+
+                <div id="transfer-cursors-container-v24">
+                    <div id="risk-cursor-v24" class="transfer-cursor-v24" style="left:0%;">
+                        <div class="cursor-badge" title="Transfert de RISQUE">⚠️</div>
+                        <div class="cursor-line"></div>
+                        <div class="cursor-label-bottom">
+                            <div style="font-size: 9px;">RISQUE</div>
+                            <div id="v24-badge-risk" style="font-size: 11px; font-weight: 800;">Ét. 0</div>
+                        </div>
+                    </div>
+                    <div id="cost-cursor-v24" class="transfer-cursor-v24" style="left:0%;">
+                        <div class="cursor-badge" title="Transfert de FRAIS">💰</div>
+                        <div class="cursor-line"></div>
+                        <div class="cursor-label-bottom">
+                            <div style="font-size: 9px;">FRAIS</div>
+                            <div id="v24-badge-cost" style="font-size: 11px; font-weight: 800;">Ét. 0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Hidden cursors for validation compatibility -->
+        <div style="display:none;">
+            <div id="risk-cursor" data-step="0"></div>
+            <div id="cost-cursor" data-step="0"></div>
+        </div>
+        
+        <div id="action-area">
+            <button id="validate-btn" class="action-btn">Valider ma réponse</button>
+            <button id="hint-btn" class="action-btn">Obtenir un indice</button>
+            <button id="correction-btn" class="action-btn">Voir la correction</button>
+            <button id="new-game-btn" class="action-btn">Nouvelle partie</button>
+            <button id="examples-btn" class="action-btn">📚 Voir les exemples</button>
+            <button id="tutorial-btn" class="action-btn">Tutoriel</button>
+            <div id="feedback"></div>
+        </div>
+        
+        <div id="save-load-area">
+            <span id="history-count">📊 Historique : 0 parties</span>
+            <button id="save-json-btn" class="save-btn">💾 Sauvegarder (JSON)</button>
+            <button id="load-json-btn" class="save-btn">📂 Charger une sauvegarde</button>
+            <input type="file" id="json-file-input" accept=".json">
+            <button id="export-pdf-btn" class="save-btn" disabled>📄 Exporter en PDF</button>
+            <button id="clear-history-btn" class="save-btn">🗑️ Effacer l'historique</button>
+        </div>
+    </div>
+
+    <div id="tutorial-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2>Tutoriel : Maîtriser les Incoterms</h2>
+            
+            <div class="tutorial-step active" id="tutorial-step-1">
+                <h3>Étape 1 : Votre rôle</h3>
+                <p>Dans ce jeu, vous êtes toujours basé à <strong>Pontarlier, France</strong>. Vous jouez soit le rôle de l'<strong>exportateur</strong>, soit celui de l'<strong>importateur</strong>.</p>
+                <p>Votre mission est de reconstituer <strong>uniquement la partie de la chaîne logistique qui vous incombe</strong>, en fonction de l'Incoterm et de votre rôle.</p>
+                <p><strong>Important :</strong> Le schéma s'adapte à votre rôle. En tant qu'importateur, il est inversé : la marchandise "arrive" vers vous depuis la gauche.</p>
+                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
+                    <p style="margin: 0 0 8px 0;"><strong>🎯 Défi pédagogique :</strong></p>
+                    <p style="margin: 0 0 8px 0;">TOUTES les étapes logistiques (1 à 14) et TOUS les modes de transport sont toujours proposés dans la boîte à outils, même ceux que vous ne devez pas utiliser ! Cela développe votre esprit d'analyse et votre compréhension des incoterms. À vous de sélectionner uniquement les bonnes étapes.</p>
+                    <p style="margin: 0; font-size: 0.95em;"><strong>🇪🇺 Note :</strong> L'étape 14 "Droits et taxes import" n'existe que pour le commerce extra-européen. Pour un DDP intra-UE, ne l'utilisez pas !</p>
+                </div>
+            </div>
+            
+            <div class="tutorial-step" id="tutorial-step-2">
+                <h3>Étape 2 : Comment jouer ?</h3>
+                <p><strong>1. Analysez le scénario :</strong> Lisez attentivement votre rôle, la localisation de votre partenaire et l'incoterm.</p>
+                <p><strong>2. Placez vos étapes :</strong> Faites glisser les étapes depuis la boîte à outils vers la chaîne logistique. <span style="background-color: #fff3cd; padding: 2px 4px; border-radius: 3px;">⚠️ Attention : Toutes les étapes sont proposées, même celles que vous ne devez PAS utiliser !</span> Ne placez QUE les étapes dont vous êtes responsable selon l'incoterm.</p>
+                <p><strong>3. Choisissez le bon transport :</strong> 7 options de transport sont proposées :</p>
+                <ul style="margin: 5px 0 5px 20px; padding: 0;">
+                    <li>🚚 Camion (routier) - 🚢 Bateau (maritime) - ✈️ Avion (aérien)</li>
+                    <li>🚢✈️ Bateau/Avion - 🚢🚚 Bateau/Camion - ✈️🚚 Avion/Camion - 🚢✈️🚚 Tous modes</li>
+                </ul>
+                <p style="margin-left: 20px; font-size: 0.95em;"><strong>Réfléchissez à la géographie :</strong> France → USA = bateau ou avion uniquement. France → Allemagne = tous les modes possibles. <strong>Incoterms maritimes</strong> (FAS, FOB, CFR, CIF) = bateau obligatoire.</p>
+                <p><strong>4. Positionnez les curseurs :</strong> Faites-les glisser pour indiquer où se font les transferts de risque et de frais. Les curseurs peuvent se chevaucher si les transferts se font au même moment.</p>
+                <p><strong>5. Validez :</strong> Cliquez pour vérifier votre réponse.</p>
+                <p><strong>6. Corrigez :</strong> Pour retirer une étape, faites-la glisser de la chaîne vers la boîte à outils.</p>
+            </div>
+            
+            <div class="tutorial-step" id="tutorial-step-3">
+                <h3>Étape 3 : Exemples et pièges à éviter</h3>
+                <p><strong>Exemple 1 - EXPORTATEUR FOB Le Havre → New York :</strong> Vous êtes responsable jusqu'au chargement sur le navire (étape 6). ⚠️ FOB est maritime : vous devez choisir 🚢 Bateau (ou 🚢✈️, 🚢🚚, 🚢✈️🚚 qui incluent le bateau).</p>
+                <p><strong>Exemple 2 - EXPORTATEUR CPT Berlin → Pontarlier :</strong> Transport intra-européen. ✅ Vous pouvez choisir 🚚 Camion, ✈️ Avion, ✈️🚚 Avion/Camion ou 🚢✈️🚚 Tous modes.</p>
+                <p><strong>Exemple 3 - EXPORTATEUR CIP Shanghai → Pontarlier :</strong> Transport intercontinental. ✅ Vous pouvez choisir 🚢 Bateau, ✈️ Avion ou 🚢✈️ Bateau/Avion. ❌ Le camion seul n'est pas possible (océan entre les deux).</p>
+                <p><strong>Exemple 4 - EXPORTATEUR DDP Berlin (Allemagne) → Pontarlier (France) :</strong> Commerce <strong>intra-européen</strong> ! ✅ Placez l'étape 13 (formalités douane). ❌ Ne placez PAS l'étape 14 (pas de droits de douane dans l'UE).</p>
+                <p><strong>Exemple 5 - EXPORTATEUR DDP Tokyo (Japon) → Pontarlier (France) :</strong> Commerce <strong>extra-européen</strong> ! ✅ Placez les étapes 13 ET 14 (droits de douane applicables).</p>
+                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
+                    <p style="margin: 0 0 8px 0;"><strong>🇪🇺 Spécificité Union Européenne :</strong></p>
+                    <p style="margin: 0;">Dans l'Union Européenne, il n'y a <strong>pas de droits de douane</strong> entre pays membres (marché unique). Pour un <strong>DDP intra-européen</strong>, l'étape 14 "Droits et taxes import" ne doit PAS être utilisée. Seule l'étape 13 "Formalités douane import" est nécessaire.</p>
+                </div>
+                <div style="margin-top: 15px; padding: 12px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <p style="margin: 0 0 8px 0;"><strong>🚫 Erreurs courantes :</strong></p>
+                    <ul style="margin: 0; padding-left: 20px;">
+                        <li>Choisir un transport sans bateau pour FAS, FOB, CFR, CIF (incoterms maritimes)</li>
+                        <li>Choisir le camion seul pour un trajet intercontinental (ex: France-USA)</li>
+                        <li>Utiliser l'étape 14 pour un DDP intra-européen (erreur fréquente !)</li>
+                        <li>Oublier l'étape 14 pour un DDP extra-européen</li>
+                        <li>Utiliser les étapes 13 et 14 pour un incoterm autre que DDP</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="tutorial-step" id="tutorial-step-4">
+                <h3>Étape 4 : Conseils</h3>
+                <p><strong>Mémorisez les règles générales :</strong></p>
+                <ul>
+                    <li><strong>E (EXW) :</strong> Vendeur fait presque rien. Acheteur fait tout.</li>
+                    <li><strong>F (FCA, FAS, FOB) :</strong> Transfert au départ. Vendeur s'occupe du départ, Acheteur de l'arrivée.<br>
+                    ⚓ <em>FAS et FOB sont des incoterms MARITIMES (bateau uniquement).</em><br>
+                    🚛 <em>FCA est MULTIMODAL (tous modes de transport).</em></li>
+                    <li><strong>C (CPT, CIP, CFR, CIF) :</strong> Vendeur paie le transport principal mais le risque est transféré tôt.<br>
+                    ⚓ <em>CFR et CIF sont des incoterms MARITIMES (bateau uniquement).</em><br>
+                    🚛 <em>CPT et CIP sont MULTIMODAUX (tous modes : bateau, avion, camion).</em></li>
+                    <li><strong>D (DAP, DPU, DDP) :</strong> Transfert à l'arrivée. Vendeur fait presque tout.<br>
+                    🇪🇺 <em><strong>DDP :</strong> Attention à la distinction intra-UE / extra-UE pour l'étape 14 !</em></li>
+                </ul>
+                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
+                    <p style="margin: 0 0 8px 0;"><strong>📚 Différence importante :</strong></p>
+                    <p style="margin: 0 0 5px 0;">⚓ <strong>Incoterms MARITIMES</strong> (FAS, FOB, CFR, CIF) : Bateau 🚢 uniquement</p>
+                    <p style="margin: 0;">🚛 <strong>Incoterms MULTIMODAUX</strong> (FCA, CPT, CIP, DAP, DPU, DDP) : Tous modes de transport (bateau 🚢, avion ✈️, camion 🚚)</p>
+                </div>
+                <div style="margin-top: 15px; padding: 12px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+                    <p style="margin: 0 0 8px 0;"><strong>🇪🇺 Règle spéciale DDP :</strong></p>
+                    <p style="margin: 0 0 5px 0;"><strong>DDP intra-européen</strong> (ex: Allemagne → France) : Étapes 13 seulement (pas de droits de douane dans l'UE)</p>
+                    <p style="margin: 0;"><strong>DDP extra-européen</strong> (ex: Chine → France) : Étapes 13 ET 14 (droits de douane applicables)</p>
+                </div>
+            </div>
+            
+            <div class="tutorial-navigation">
+                <button id="prev-tutorial" class="tutorial-btn" disabled>Précédent</button>
+                <span id="tutorial-progress">1 / 4</span>
+                <button id="next-tutorial" class="tutorial-btn">Suivant</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal des exemples pédagogiques -->
+    <div id="examples-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" id="close-examples">&times;</span>
+            <h2>📚 Exemples pédagogiques : Comprendre les étapes logistiques</h2>
+            
+            <div class="example-selector">
+                <button class="example-selector-btn active" data-example="1">
+                    🏭 Exemple 1 : Exportateur DDP
+                </button>
+                <button class="example-selector-btn" data-example="2">
+                    📦 Exemple 2 : Importateur EXW
+                </button>
+            </div>
+            
+            <div id="example-content">
+                <!-- Exemple 1 : Exportateur DDP -->
+                <div id="example-1" class="example-scenario-container">
+                    <div class="example-scenario">
+                        <h3>📍 Situation</h3>
+                        <p><strong>Vous êtes :</strong> EXPORTATEUR basé à <strong>Pontarlier, France</strong></p>
+                        <p><strong>Votre client :</strong> Importateur à <strong>New York, États-Unis</strong></p>
+                        <p><strong>Incoterm :</strong> <strong>DDP New York</strong> (Delivered Duty Paid)</p>
+                        <p><em>En DDP, l'exportateur assume TOUTES les responsabilités, risques et frais jusqu'à la livraison finale chez l'importateur, y compris le dédouanement à l'import et les droits de douane.</em></p>
+                    </div>
+                </div>
+                
+                <!-- Exemple 2 : Importateur EXW -->
+                <div id="example-2" class="example-scenario-container" style="display: none;">
+                    <div class="example-scenario">
+                        <h3>📍 Situation</h3>
+                        <p><strong>Vous êtes :</strong> IMPORTATEUR basé à <strong>Pontarlier, France</strong></p>
+                        <p><strong>Votre fournisseur :</strong> Exportateur à <strong>Shanghai, Chine</strong></p>
+                        <p><strong>Incoterm :</strong> <strong>EXW Shanghai</strong> (Ex Works)</p>
+                        <p><em>En EXW, l'exportateur ne fait que mettre la marchandise à disposition. L'importateur assume TOUTES les responsabilités dès l'enlèvement chez le fournisseur.</em></p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="example-progress" id="example-progress-text">
+                Cliquez sur "Lancer l'exemple" pour voir les étapes s'afficher une par une
+            </div>
+            
+            <div id="example-chain-container">
+                <div id="example-chain"></div>
+            </div>
+            
+            <div id="example-explanation">
+                <p><strong>💡 Explication :</strong> Les étapes de la chaîne logistique vont s'afficher progressivement pour vous montrer ce dont vous êtes responsable.</p>
+            </div>
+            
+            <div class="example-transfer-info" id="example-transfers" style="display: none;">
+                <div class="transfer-badge risk">
+                    ⚠️ Transfert de RISQUE : <span id="example-risk-step">-</span>
+                </div>
+                <div class="transfer-badge cost">
+                    💰 Transfert de FRAIS : <span id="example-cost-step">-</span>
+                </div>
+            </div>
+            
+            <div class="example-actions">
+                <button id="start-example-btn" class="example-action-btn">▶️ Lancer l'exemple</button>
+                <button id="pause-example-btn" class="example-action-btn" style="display: none;">⏸️ Pause</button>
+                <button id="reset-example-btn" class="example-action-btn" style="display: none;">🔄 Réinitialiser</button>
+                <button id="start-game-btn" class="example-action-btn">🎮 Commencer le jeu</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- BASE DE DONNÉES DES VILLES AVEC ZONES GÉOGRAPHIQUES ---
+    // Les zones permettent de choisir des villes cohérentes géographiquement
+    // Pour la France : 'est', 'ouest', 'nord', 'sud', 'centre'
+    // Pour l'international : 'europe-nord', 'europe-sud', 'europe-est', 'amerique', 'asie', 'moyen-orient', 'afrique'
+    
+    const citiesDatabase = {
+        frenchPortCities: [
+            { name: 'Le Havre', country: 'France', hasPort: true, hasAirport: false, zone: 'nord' },
+            { name: 'Marseille', country: 'France', hasPort: true, hasAirport: true, zone: 'sud' },
+            { name: 'Bordeaux', country: 'France', hasPort: true, hasAirport: true, zone: 'ouest' },
+            { name: 'Nantes', country: 'France', hasPort: true, hasAirport: true, zone: 'ouest' },
+            { name: 'Dunkerque', country: 'France', hasPort: true, hasAirport: false, zone: 'nord' }
+        ],
+        frenchAirportCities: [
+            { name: 'Paris', country: 'France', hasPort: false, hasAirport: true, zone: 'centre' },
+            { name: 'Lyon', country: 'France', hasPort: false, hasAirport: true, zone: 'est' },
+            { name: 'Toulouse', country: 'France', hasPort: false, hasAirport: true, zone: 'sud' },
+            { name: 'Nice', country: 'France', hasPort: false, hasAirport: true, zone: 'sud' }
+        ],
+        frenchRoadCities: [
+            { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false, zone: 'est' },
+            { name: 'Dijon', country: 'France', hasPort: false, hasAirport: false, zone: 'est' },
+            { name: 'Strasbourg', country: 'France', hasPort: false, hasAirport: true, zone: 'est' },
+            { name: 'Lille', country: 'France', hasPort: false, hasAirport: true, zone: 'nord' },
+            { name: 'Mulhouse', country: 'France', hasPort: false, hasAirport: true, zone: 'est' }
+        ],
+        internationalPortCities: [
+            { name: 'Shanghai', country: 'Chine', hasPort: true, hasAirport: true, zone: 'asie' },
+            { name: 'New York', country: 'États-Unis', hasPort: true, hasAirport: true, zone: 'amerique' },
+            { name: 'Rotterdam', country: 'Pays-Bas', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Hambourg', country: 'Allemagne', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Singapour', country: 'Singapour', hasPort: true, hasAirport: true, zone: 'asie' },
+            { name: 'Hong Kong', country: 'Chine', hasPort: true, hasAirport: true, zone: 'asie' },
+            { name: 'Los Angeles', country: 'États-Unis', hasPort: true, hasAirport: true, zone: 'amerique' },
+            { name: 'Tokyo', country: 'Japon', hasPort: true, hasAirport: true, zone: 'asie' },
+            { name: 'Anvers', country: 'Belgique', hasPort: true, hasAirport: false, zone: 'europe-nord' },
+            { name: 'Gênes', country: 'Italie', hasPort: true, hasAirport: true, zone: 'europe-sud' }
+        ],
+        internationalAirportCities: [
+            { name: 'Dubai', country: 'Émirats Arabes Unis', hasPort: true, hasAirport: true, zone: 'moyen-orient' },
+            { name: 'Londres', country: 'Royaume-Uni', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Francfort', country: 'Allemagne', hasPort: false, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Istanbul', country: 'Turquie', hasPort: true, hasAirport: true, zone: 'moyen-orient' },
+            { name: 'Mumbai', country: 'Inde', hasPort: true, hasAirport: true, zone: 'asie' }
+        ],
+        internationalRoadCities: [
+            { name: 'Milan', country: 'Italie', hasPort: false, hasAirport: true, zone: 'europe-sud' },
+            { name: 'Berlin', country: 'Allemagne', hasPort: false, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Munich', country: 'Allemagne', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            { name: 'Zurich', country: 'Suisse', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            { name: 'Barcelone', country: 'Espagne', hasPort: true, hasAirport: true, zone: 'europe-sud' },
+            { name: 'Madrid', country: 'Espagne', hasPort: false, hasAirport: true, zone: 'europe-sud' }
+        ],
+        // Villes européennes UE pour le commerce intra-européen (pas de droits de douane)
+        europeanUECities: [
+            { name: 'Bruxelles', country: 'Belgique', hasPort: false, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Amsterdam', country: 'Pays-Bas', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Vienne', country: 'Autriche', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            { name: 'Varsovie', country: 'Pologne', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            { name: 'Prague', country: 'République tchèque', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            { name: 'Lisbonne', country: 'Portugal', hasPort: true, hasAirport: true, zone: 'europe-sud' },
+            { name: 'Rome', country: 'Italie', hasPort: false, hasAirport: true, zone: 'europe-sud' },
+            { name: 'Dublin', country: 'Irlande', hasPort: true, hasAirport: true, zone: 'europe-nord' }
+        ]
+    };
+    
+    // --- FONCTION POUR CHOISIR UNE VILLE FRANÇAISE COHÉRENTE AVEC LA DESTINATION ---
+    function getCoherentFrenchCity(destinationCity, cityType) {
+        // Détermine quelle zone française est cohérente avec la destination
+        // cityType: 'port', 'airport', 'road', 'any'
+        
+        let coherentZones = [];
+        const destZone = destinationCity.zone;
+        
+        // Mapping destination -> zones françaises cohérentes
+        if (destZone === 'europe-nord' || destZone === 'europe-est') {
+            coherentZones = ['est', 'nord', 'centre'];
+        } else if (destZone === 'europe-sud') {
+            coherentZones = ['sud', 'est', 'centre'];
+        } else if (destZone === 'amerique') {
+            coherentZones = ['ouest', 'nord', 'centre']; // Ports atlantiques
+        } else if (destZone === 'asie' || destZone === 'moyen-orient') {
+            coherentZones = ['sud', 'est', 'centre']; // Marseille ou transit par l'est
+        } else if (destZone === 'afrique') {
+            coherentZones = ['sud', 'ouest', 'centre'];
+        } else {
+            coherentZones = ['centre', 'est', 'nord', 'sud', 'ouest']; // Fallback
+        }
+        
+        // Sélectionner les villes françaises selon le type demandé
+        let candidateCities = [];
+        if (cityType === 'port') {
+            candidateCities = citiesDatabase.frenchPortCities.filter(c => coherentZones.includes(c.zone));
+        } else if (cityType === 'airport') {
+            candidateCities = citiesDatabase.frenchAirportCities.filter(c => coherentZones.includes(c.zone));
+        } else if (cityType === 'road') {
+            candidateCities = citiesDatabase.frenchRoadCities.filter(c => coherentZones.includes(c.zone));
+        } else {
+            // 'any' - toutes les villes françaises cohérentes
+            candidateCities = [
+                ...citiesDatabase.frenchPortCities,
+                ...citiesDatabase.frenchAirportCities,
+                ...citiesDatabase.frenchRoadCities
+            ].filter(c => coherentZones.includes(c.zone));
+        }
+        
+        // Si aucune ville cohérente trouvée, élargir la recherche
+        if (candidateCities.length === 0) {
+            if (cityType === 'port') {
+                candidateCities = citiesDatabase.frenchPortCities;
+            } else if (cityType === 'airport') {
+                candidateCities = citiesDatabase.frenchAirportCities;
+            } else if (cityType === 'road') {
+                candidateCities = citiesDatabase.frenchRoadCities;
+            } else {
+                candidateCities = [
+                    ...citiesDatabase.frenchPortCities,
+                    ...citiesDatabase.frenchAirportCities,
+                    ...citiesDatabase.frenchRoadCities
+                ];
+            }
+        }
+        
+        return getRandomCity(candidateCities);
+    }
+    
+    // --- FONCTION POUR CHOISIR UN PARTENAIRE COHÉRENT AVEC L'INCOTERM ---
+    function getCoherentPartnerCity(incotermCode, frenchCity = null) {
+        // Pour les incoterms maritimes, choisir des villes avec ports accessibles par mer
+        // de manière cohérente avec le port français utilisé
+        const maritimeIncoterms = ['FAS', 'FOB', 'CFR', 'CIF'];
+        
+        if (maritimeIncoterms.includes(incotermCode)) {
+            // Si on a un port français, choisir un partenaire cohérent géographiquement
+            if (frenchCity && frenchCity.zone) {
+                let coherentPorts = [];
+                
+                if (frenchCity.zone === 'nord' || frenchCity.zone === 'ouest') {
+                    // Ports du Nord/Ouest de la France (Le Havre, Dunkerque, Nantes, Bordeaux)
+                    // → Partenaires sur l'Atlantique, Mer du Nord, Amériques
+                    coherentPorts = citiesDatabase.internationalPortCities.filter(c => 
+                        ['europe-nord', 'amerique'].includes(c.zone) ||
+                        c.name === 'Londres' || c.name === 'Rotterdam' || c.name === 'Hambourg' || c.name === 'Anvers'
+                    );
+                } else if (frenchCity.zone === 'sud') {
+                    // Ports du Sud de la France (Marseille)
+                    // → Partenaires en Méditerranée, Asie (via Suez), Moyen-Orient
+                    coherentPorts = citiesDatabase.internationalPortCities.filter(c => 
+                        ['europe-sud', 'asie', 'moyen-orient', 'afrique'].includes(c.zone) ||
+                        c.name === 'Gênes' || c.name === 'Barcelone'
+                    );
+                }
+                
+                if (coherentPorts.length > 0) {
+                    return getRandomCity(coherentPorts);
+                }
+            }
+            
+            // Fallback : n'importe quel port international
+            return getRandomCity(citiesDatabase.internationalPortCities);
+        }
+        
+        // Pour les autres incoterms, toutes les villes sont possibles
+        return getRandomCity([
+            ...citiesDatabase.internationalPortCities,
+            ...citiesDatabase.internationalAirportCities,
+            ...citiesDatabase.internationalRoadCities
+        ]);
+    }
+
+    // --- FONCTIONS POUR DÉTERMINER LES MODES DE TRANSPORT VALIDES ---
+    
+    // Pays de l'Union Européenne (noms en français pour cohérence avec la base de données)
+    const europeanUnionCountries = [
+        'France', 'Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas', 
+        'Luxembourg', 'Autriche', 'Portugal', 'Grèce', 'Irlande', 'Danemark',
+        'Suède', 'Finlande', 'Pologne', 'République tchèque', 'Hongrie', 'Slovaquie',
+        'Slovénie', 'Estonie', 'Lettonie', 'Lituanie', 'Croatie', 'Bulgarie', 'Roumanie'
+    ];
+    
+    function isIntraEuropeanTrade(exporterCity, importerCity) {
+        return europeanUnionCountries.includes(exporterCity.country) && 
+               europeanUnionCountries.includes(importerCity.country);
+    }
+    
+    function determineValidTransportModes(exporterCity, importerCity) {
+        // Pays européens accessibles par route depuis la France (noms en français)
+        const europeanRoadAccessible = ['France', 'Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas', 
+                                        'Luxembourg', 'Suisse', 'Autriche', 'Slovénie', 'République tchèque', 
+                                        'Pologne', 'Portugal'];
+        
+        // Pays/continents séparés par océan ou grande distance (transport maritime ou aérien préféré)
+        const overseasCountries = ['États-Unis', 'Chine', 'Japon', 'Australie', 'Canada', 'Brésil', 'Argentine',
+                                   'Afrique du Sud', 'Inde', 'Singapour', 'Corée du Sud', 'Mexique', 'Chili',
+                                   'Émirats Arabes Unis', 'Royaume-Uni', 'Turquie'];
+        
+        const exportCountry = exporterCity.country;
+        const importCountry = importerCity.country;
+        
+        let validModes = [];
+        
+        // Cas 1 : Même pays - routier et aérien toujours possibles
+        if (exportCountry === importCountry) {
+            validModes = ['road', 'air'];
+            // Maritime si les deux villes ont des ports
+            if (exporterCity.hasPort && importerCity.hasPort) {
+                validModes.push('sea');
+            }
+        }
+        // Cas 2 : Les deux pays sont européens et accessibles par route
+        else if (europeanRoadAccessible.includes(exportCountry) && europeanRoadAccessible.includes(importCountry)) {
+            validModes = ['road', 'air'];
+            // Le maritime est toujours possible en Europe (on peut transiter par un port)
+            validModes.push('sea');
+        }
+        // Cas 3 : Commerce intercontinental (un pays européen, l'autre outre-mer)
+        else if ((europeanRoadAccessible.includes(exportCountry) && overseasCountries.includes(importCountry)) ||
+                 (overseasCountries.includes(exportCountry) && europeanRoadAccessible.includes(importCountry))) {
+            // Pour les trajets intercontinentaux, le maritime ET l'aérien sont TOUJOURS possibles
+            // On peut toujours transiter par un port ou un aéroport majeur
+            validModes = ['air', 'sea'];
+        }
+        // Cas 4 : Deux pays outre-mer
+        else if (overseasCountries.includes(exportCountry) && overseasCountries.includes(importCountry)) {
+            validModes = ['air', 'sea'];
+        }
+        // Cas 5 : Autres cas (pays non listés)
+        else {
+            // Par défaut, aérien toujours possible, maritime si ports disponibles
+            validModes = ['air'];
+            if (exporterCity.hasPort || importerCity.hasPort) {
+                validModes.push('sea');
+            }
+            // Route possible si même continent
+            if (!overseasCountries.includes(exportCountry) && !overseasCountries.includes(importCountry)) {
+                validModes.push('road');
+            }
+        }
+        
+        return validModes;
+    }
+    
+    // Fonction pour vérifier si un transport choisi est valide
+    function isTransportValid(transportType, validModes) {
+        // transportType peut être : 'road', 'air', 'sea', 'sea-air', 'sea-road', 'air-road', 'all'
+        
+        // Pour les modes combinés, on accepte si AU MOINS UN des modes composants est valide
+        // Cela permet à l'étudiant de montrer qu'il comprend les options possibles
+        
+        if (transportType === 'all') {
+            // Pour "tous les modes", accepter si au moins 2 modes sont valides
+            // (car proposer les 3 montre une compréhension des possibilités)
+            let validCount = 0;
+            if (validModes.includes('road')) validCount++;
+            if (validModes.includes('air')) validCount++;
+            if (validModes.includes('sea')) validCount++;
+            return validCount >= 2;
+        }
+        
+        if (transportType === 'sea-air') {
+            // Accepter si maritime ET/OU aérien est valide
+            // Pour les trajets intercontinentaux, les deux sont généralement possibles
+            return validModes.includes('sea') || validModes.includes('air');
+        }
+        
+        if (transportType === 'sea-road') {
+            // Accepter si maritime OU routier est valide
+            return validModes.includes('sea') || validModes.includes('road');
+        }
+        
+        if (transportType === 'air-road') {
+            // Accepter si aérien OU routier est valide
+            return validModes.includes('air') || validModes.includes('road');
+        }
+        
+        // Mode simple - doit être dans les modes valides
+        return validModes.includes(transportType);
+    }
+
+    // --- FONCTION DE GÉNÉRATION DES SCÉNARIOS ---
+    function generateScenarios() {
+        const scenarios = [];
+        const incotermCodes = ['EXW', 'FCA', 'FAS', 'FOB', 'CPT', 'CIP', 'CFR', 'CIF', 'DAP', 'DPU', 'DDP'];
+        const roles = ['EXPORTATEUR', 'IMPORTATEUR'];
+
+        roles.forEach(role => {
+            incotermCodes.forEach(code => {
+                for (let i = 0; i < 3; i++) {
+                    const scenario = generateSingleScenario(role, code);
+                    if (scenario) {
+                        scenarios.push(scenario);
+                    }
+                }
+            });
+        });
+        
+        return scenarios;
+    }
+
+    function generateSingleScenario(role, incotermCode) {
+        const isExporter = role === 'EXPORTATEUR';
+        let incotermCity = null;
+        let partnerCity = null;
+        let mainTransportMode = null;
+        let incotermCityIsExporterCity = false;
+        
+        if (isExporter) {
+            switch(incotermCode) {
+                case 'EXW':
+                    incotermCity = { name: 'Pontarlier', country: 'France', zone: 'est' };
+                    incotermCityIsExporterCity = true;
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    mainTransportMode = 'ANY';
+                    break;
+                    
+                case 'FCA':
+                    // D'abord choisir le partenaire, puis une ville FCA cohérente
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    // 50% de chance d'être à Pontarlier (ville exportateur)
+                    if (Math.random() < 0.5) {
+                        incotermCity = { name: 'Pontarlier', country: 'France', zone: 'est' };
+                        incotermCityIsExporterCity = true;
+                    } else {
+                        // Choisir une ville française cohérente avec la destination
+                        incotermCity = getCoherentFrenchCity(partnerCity, 'any');
+                        incotermCityIsExporterCity = false;
+                    }
+                    mainTransportMode = determineTransportMode(incotermCity, partnerCity);
+                    break;
+                    
+                case 'FAS':
+                    // Incoterm maritime : d'abord choisir un port français, puis un partenaire cohérent
+                    // Pour plus de réalisme, on choisit d'abord aléatoirement un port français
+                    incotermCity = getRandomCity(citiesDatabase.frenchPortCities);
+                    // Puis un partenaire portuaire cohérent géographiquement
+                    partnerCity = getCoherentPartnerCity('FAS', incotermCity);
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'FOB':
+                    // Incoterm maritime : d'abord choisir un port français, puis un partenaire cohérent
+                    incotermCity = getRandomCity(citiesDatabase.frenchPortCities);
+                    // Puis un partenaire portuaire cohérent géographiquement
+                    partnerCity = getCoherentPartnerCity('FOB', incotermCity);
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'CPT':
+                    // Multimodal : la ville de l'incoterm est chez l'importateur
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    mainTransportMode = determineTransportMode({ name: 'Pontarlier', country: 'France' }, partnerCity);
+                    break;
+                    
+                case 'CIP':
+                    // Multimodal : la ville de l'incoterm est chez l'importateur
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    mainTransportMode = determineTransportMode({ name: 'Pontarlier', country: 'France' }, partnerCity);
+                    break;
+                    
+                case 'CFR':
+                    // Incoterm maritime : la ville de l'incoterm est un port chez l'importateur
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = partnerCity;
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'CIF':
+                    // Incoterm maritime : la ville de l'incoterm est un port chez l'importateur
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = partnerCity;
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'DAP':
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    mainTransportMode = determineTransportMode({ name: 'Pontarlier', country: 'France' }, partnerCity);
+                    break;
+                    
+                case 'DPU':
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    mainTransportMode = determineTransportMode({ name: 'Pontarlier', country: 'France' }, partnerCity);
+                    break;
+                    
+                case 'DDP':
+                    // DDP peut être intra-UE (pas de droits de douane) ou extra-UE
+                    // 40% de chances d'être intra-UE pour varier les scénarios
+                    const useIntraEUForDDP = Math.random() < 0.4;
+                    if (useIntraEUForDDP) {
+                        partnerCity = getRandomCity([...citiesDatabase.europeanUECities, ...citiesDatabase.internationalRoadCities.filter(c => europeanUnionCountries.includes(c.country))]);
+                    } else {
+                        partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities]);
+                    }
+                    incotermCity = partnerCity;
+                    mainTransportMode = determineTransportMode({ name: 'Pontarlier', country: 'France' }, partnerCity);
+                    break;
+            }
+        } else {
+            // IMPORTATEUR
+            switch(incotermCode) {
+                case 'EXW':
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    incotermCityIsExporterCity = true;
+                    mainTransportMode = determineTransportMode(partnerCity, { name: 'Pontarlier', country: 'France' });
+                    break;
+                    
+                case 'FCA':
+                    // FCA importateur : la ville est chez l'exportateur (partenaire)
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = partnerCity;
+                    incotermCityIsExporterCity = true;
+                    mainTransportMode = determineTransportMode(partnerCity, { name: 'Pontarlier', country: 'France' });
+                    break;
+                    
+                case 'FAS':
+                    // Incoterm maritime : port exportateur
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = partnerCity;
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'FOB':
+                    // Incoterm maritime : port exportateur
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = partnerCity;
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'CPT':
+                    // Multimodal : d'abord choisir le partenaire (exportateur), puis une ville française cohérente
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = getCoherentFrenchCity(partnerCity, 'any');
+                    mainTransportMode = determineTransportMode(partnerCity, incotermCity);
+                    break;
+                    
+                case 'CIP':
+                    // Multimodal : d'abord choisir le partenaire (exportateur), puis une ville française cohérente
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    incotermCity = getCoherentFrenchCity(partnerCity, 'any');
+                    mainTransportMode = determineTransportMode(partnerCity, incotermCity);
+                    break;
+                    
+                case 'CFR':
+                    // Incoterm maritime : d'abord choisir le partenaire (port exportateur), puis un port français cohérent
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = getCoherentFrenchCity(partnerCity, 'port');
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'CIF':
+                    // Incoterm maritime : d'abord choisir le partenaire (port exportateur), puis un port français cohérent
+                    partnerCity = getRandomCity(citiesDatabase.internationalPortCities);
+                    incotermCity = getCoherentFrenchCity(partnerCity, 'port');
+                    mainTransportMode = 'SEA'; // Exclusivement maritime
+                    break;
+                    
+                case 'DAP':
+                    // D'abord choisir le partenaire, puis une ville française cohérente pour la livraison
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    // 60% de chance d'être à Pontarlier (ville importateur)
+                    if (Math.random() < 0.6) {
+                        incotermCity = { name: 'Pontarlier', country: 'France', zone: 'est' };
+                    } else {
+                        incotermCity = getCoherentFrenchCity(partnerCity, 'any');
+                    }
+                    mainTransportMode = determineTransportMode(partnerCity, incotermCity);
+                    break;
+                    
+                case 'DPU':
+                    // D'abord choisir le partenaire, puis une ville française cohérente pour la livraison
+                    partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities, ...citiesDatabase.internationalRoadCities]);
+                    // 60% de chance d'être à Pontarlier (ville importateur)
+                    if (Math.random() < 0.6) {
+                        incotermCity = { name: 'Pontarlier', country: 'France', zone: 'est' };
+                    } else {
+                        incotermCity = getCoherentFrenchCity(partnerCity, 'any');
+                    }
+                    mainTransportMode = determineTransportMode(partnerCity, incotermCity);
+                    break;
+                    
+                case 'DDP':
+                    incotermCity = { name: 'Pontarlier', country: 'France', zone: 'est' };
+                    // DDP importateur : le partenaire (exportateur) peut être intra-UE ou extra-UE
+                    const useIntraEUForDDPImport = Math.random() < 0.4;
+                    if (useIntraEUForDDPImport) {
+                        partnerCity = getRandomCity([...citiesDatabase.europeanUECities, ...citiesDatabase.internationalRoadCities.filter(c => europeanUnionCountries.includes(c.country))]);
+                    } else {
+                        partnerCity = getRandomCity([...citiesDatabase.internationalPortCities, ...citiesDatabase.internationalAirportCities]);
+                    }
+                    mainTransportMode = determineTransportMode(partnerCity, incotermCity);
+                    break;
+            }
+        }
+        
+        const incoterm = `${incotermCode} ${incotermCity.name}`;
+        const playerLocation = 'Pontarlier, France';
+        const partnerLocation = `${partnerCity.name}, ${partnerCity.country}`;
+        
+        // Déterminer les villes exportateur et importateur
+        const exporterCity = isExporter ? { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false } : partnerCity;
+        const importerCity = isExporter ? partnerCity : { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false };
+        
+        // Déterminer si la ville de l'incoterm est celle de l'étudiant (Pontarlier)
+        const incotermCityIsPontarlier = (incotermCity.name === 'Pontarlier');
+        
+        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier);
+        
+        return {
+            id: `${role}-${incotermCode}-${incotermCity.name}-${Date.now()}-${Math.random()}`,
+            role,
+            playerLocation,
+            partnerLocation,
+            incoterm,
+            correctOrder,
+            mainTransportMode,
+            riskTransferAfterStep: riskStep,
+            costTransferAfterStep: costStep,
+            hints,
+            basePoints: 20,
+            incotermCityIsExporterCity,
+            exporterCity,
+            importerCity
+        };
+    }
+
+    function getRandomCity(cityArray) {
+        return cityArray[Math.floor(Math.random() * cityArray.length)];
+    }
+
+    function determineTransportMode(fromCity, toCity) {
+        // Utilise la même logique que determineValidTransportModes pour la cohérence
+        const validModes = determineValidTransportModes(fromCity, toCity);
+        
+        // Choisir aléatoirement parmi les modes valides
+        if (validModes.length === 0) {
+            return 'ANY';
+        }
+        
+        // Si le maritime et l'aérien sont valides (trajets intercontinentaux), préférer l'un ou l'autre
+        if (validModes.includes('sea') && validModes.includes('air') && !validModes.includes('road')) {
+            return Math.random() > 0.5 ? 'SEA' : 'AIR';
+        }
+        
+        // Si les trois modes sont valides
+        if (validModes.includes('sea') && validModes.includes('air') && validModes.includes('road')) {
+            const rand = Math.random();
+            if (rand > 0.66) return 'SEA';
+            if (rand > 0.33) return 'AIR';
+            return 'ROAD';
+        }
+        
+        // Si routier et aérien sont valides (Europe continentale)
+        if (validModes.includes('road') && validModes.includes('air') && !validModes.includes('sea')) {
+            return Math.random() > 0.5 ? 'ROAD' : 'AIR';
+        }
+        
+        // Si routier et maritime sont valides
+        if (validModes.includes('road') && validModes.includes('sea')) {
+            return Math.random() > 0.5 ? 'ROAD' : 'SEA';
+        }
+        
+        // Retourner le premier mode valide
+        if (validModes.includes('road')) return 'ROAD';
+        if (validModes.includes('air')) return 'AIR';
+        if (validModes.includes('sea')) return 'SEA';
+        
+        return 'ANY';
+    }
+
+    function determineIncotermRules(code, isExport, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier = true) {
+        let correctOrder = [], riskStep = -1, costStep = -1, hints = {};
+        
+        // Vérifier si c'est du commerce intra-européen (pas de droits de douane dans l'UE)
+        const isIntraEU = exporterCity && importerCity && isIntraEuropeanTrade(exporterCity, importerCity);
+        
+        /* NUMÉROTATION DES ÉTAPES (sens Exportateur → Importateur):
+           1: Emballage
+           2: Formalités douane export
+           3: Chargement pré-acheminement
+           4: Transport pré-acheminement
+           5: Déchargement pré-acheminement
+           6: Chargement principal
+           7: Transport principal
+           8: Assurance
+           9: Déchargement principal
+           10: Chargement post-acheminement
+           11: Transport post-acheminement
+           12: Déchargement post-acheminement
+           13: Formalités douane import
+           14: Droits et taxes import
+           
+           RÈGLE IMPORTANTE: L'étape 14 n'est pas demandée si les deux parties sont dans l'UE (sauf pour DDP où elle ne s'applique pas du tout en intra-UE)
+        */
+        
+        // Étapes douanières pour l'importateur (dépend du commerce intra/extra UE)
+        const importCustomsSteps = isIntraEU ? ['13'] : ['13', '14'];
+        
+        if (code === 'EXW') {
+            if (isExport) {
+                correctOrder = ['1'];
+            } else {
+                // Importateur: toutes les étapes sauf emballage, plus douane import
+                correctOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 1; costStep = 1;
+            hints = {
+                risk: "EXW : Le risque est transféré dès l'emballage terminé (étape 1). Le vendeur met simplement la marchandise à disposition.",
+                cost: "EXW : Les frais sont à la charge de l'acheteur dès l'emballage terminé (étape 1). C'est l'incoterm le plus avantageux pour le vendeur."
+            };
+        } else if (code === 'FCA') {
+            if (incotermCityIsExporterCity) {
+                // FCA ville de l'exportateur : transfert à l'étape 3
+                if (isExport) {
+                    correctOrder = ['1', '2', '3'];
+                } else {
+                    correctOrder = ['4', '5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+                }
+                riskStep = 3; costStep = 3;
+                hints = {
+                    risk: "FCA (ville exportateur) : Le risque est transféré après le chargement pré-acheminement (étape 3). La marchandise est remise au transporteur chez le vendeur.",
+                    cost: "FCA (ville exportateur) : Les frais sont transférés après le chargement pré-acheminement (étape 3)."
+                };
+            } else {
+                // FCA autre ville du pays exportateur : transfert à l'étape 4
+                if (isExport) {
+                    correctOrder = ['1', '2', '3', '4'];
+                } else {
+                    correctOrder = ['5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+                }
+                riskStep = 4; costStep = 4;
+                hints = {
+                    risk: "FCA (autre ville) : Le risque est transféré après le transport pré-acheminement (étape 4). La marchandise est livrée à un lieu convenu dans le pays du vendeur.",
+                    cost: "FCA (autre ville) : Les frais sont transférés après le transport pré-acheminement (étape 4)."
+                };
+            }
+        } else if (code === 'FAS') {
+            // Incoterm exclusivement maritime
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5'];
+            } else {
+                correctOrder = ['6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 5; costStep = 5;
+            hints = {
+                risk: "FAS (Free Alongside Ship) : Incoterm MARITIME uniquement. Le risque est transféré après le déchargement pré-acheminement (étape 5), marchandise placée le long du navire.",
+                cost: "FAS : Incoterm MARITIME. Les frais sont transférés après le déchargement pré-acheminement (étape 5). L'acheteur paie le chargement sur le navire."
+            };
+        } else if (code === 'FOB') {
+            // Incoterm exclusivement maritime
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6'];
+            } else {
+                correctOrder = ['7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 6; costStep = 6;
+            hints = {
+                risk: "FOB (Free On Board) : Incoterm MARITIME uniquement. Le risque est transféré après le chargement principal (étape 6), marchandise à bord du navire.",
+                cost: "FOB : Incoterm MARITIME. Les frais sont transférés après le chargement principal (étape 6). Le vendeur paie jusqu'à ce que la marchandise soit à bord."
+            };
+        } else if (code === 'CPT') {
+            // Incoterm multimodal - risque et frais dissociés
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7'];
+            } else {
+                correctOrder = ['8', '9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 6; costStep = 7;
+            hints = {
+                risk: "CPT (Carriage Paid To) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal (étape 6), mais le vendeur paie le transport.",
+                cost: "CPT : Incoterm MULTIMODAL. Les FRAIS sont transférés après le transport principal (étape 7). Attention : risque et frais sont dissociés !"
+            };
+        } else if (code === 'CIP') {
+            // Incoterm multimodal avec assurance - risque et frais dissociés
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8'];
+            } else {
+                correctOrder = ['9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 6; costStep = 8;
+            hints = {
+                risk: "CIP (Carriage and Insurance Paid) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal (étape 6).",
+                cost: "CIP : Incoterm MULTIMODAL. Les FRAIS incluent l'assurance et sont transférés après celle-ci (étape 8). Le vendeur assure la marchandise pour le compte de l'acheteur."
+            };
+        } else if (code === 'CFR') {
+            // Incoterm exclusivement maritime - risque et frais dissociés
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7'];
+            } else {
+                correctOrder = ['8', '9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 6; costStep = 7;
+            hints = {
+                risk: "CFR (Cost and Freight) : Incoterm MARITIME. Le RISQUE est transféré tôt, après le chargement principal (étape 6), marchandise à bord.",
+                cost: "CFR : Incoterm MARITIME. Les FRAIS sont transférés après le transport principal (étape 7). Attention : risque et frais sont dissociés !"
+            };
+        } else if (code === 'CIF') {
+            // Incoterm exclusivement maritime avec assurance - risque et frais dissociés
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8'];
+            } else {
+                correctOrder = ['9', '10', '11', '12', ...importCustomsSteps];
+            }
+            riskStep = 6; costStep = 8;
+            hints = {
+                risk: "CIF (Cost, Insurance and Freight) : Incoterm MARITIME. Le RISQUE est transféré tôt, après le chargement principal (étape 6).",
+                cost: "CIF : Incoterm MARITIME. Les FRAIS incluent l'assurance et sont transférés après celle-ci (étape 8). Le vendeur assure pour l'acheteur."
+            };
+        } else if (code === 'DAP') {
+            // Delivered At Place - vendeur livre presque tout
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
+                riskStep = 11; costStep = 11;
+                hints = {
+                    risk: "DAP (Delivered At Place) : Le risque est transféré après le transport post-acheminement (étape 11). Le vendeur livre la marchandise prête à être déchargée.",
+                    cost: "DAP : Les frais sont transférés après le transport post-acheminement (étape 11). L'acheteur s'occupe du déchargement et des formalités d'import."
+                };
+            } else {
+                // IMPORTATEUR
+                if (incotermCityIsPontarlier) {
+                    // DAP Pontarlier : l'importateur ne fait que le déchargement final + formalités douane
+                    correctOrder = ['12', ...importCustomsSteps];
+                    riskStep = 11; costStep = 11;
+                    hints = {
+                        risk: "DAP Pontarlier (Importateur) : Le risque est transféré après le transport post-acheminement (étape 11). Le vendeur livre la marchandise prête à être déchargée chez vous.",
+                        cost: "DAP Pontarlier (Importateur) : Les frais sont transférés après le transport post-acheminement (étape 11). Vous ne payez que le déchargement et les formalités d'import."
+                    };
+                } else {
+                    // DAP autre ville : l'importateur doit acheminer depuis le lieu DAP jusqu'à Pontarlier
+                    // Étapes : 9 (déchargement principal), 10 (chargement post-ach), 11 (transport post-ach), 
+                    //          12 (déchargement post-ach), 13 (formalités douane), 14 (droits et taxes si hors UE)
+                    correctOrder = ['9', '10', '11', '12', ...importCustomsSteps];
+                    riskStep = 8; costStep = 8;
+                    hints = {
+                        risk: "DAP autre ville (Importateur) : Le risque est transféré après l'assurance (étape 8). La marchandise est livrée dans une ville intermédiaire, vous devez ensuite l'acheminer jusqu'à Pontarlier.",
+                        cost: "DAP autre ville (Importateur) : Les frais sont transférés après l'assurance (étape 8). Vous prenez en charge le déchargement, le post-acheminement jusqu'à Pontarlier, et les formalités d'import."
+                    };
+                }
+            }
+        } else if (code === 'DPU') {
+            // Delivered at Place Unloaded - vendeur décharge aussi
+            if (isExport) {
+                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+                riskStep = 12; costStep = 12;
+                hints = {
+                    risk: "DPU (Delivered at Place Unloaded) : Le risque est transféré après le déchargement post-acheminement (étape 12). Le vendeur décharge la marchandise.",
+                    cost: "DPU : Les frais sont transférés après le déchargement post-acheminement (étape 12). L'acheteur ne s'occupe que des formalités d'import."
+                };
+            } else {
+                // IMPORTATEUR
+                if (incotermCityIsPontarlier) {
+                    // DPU Pontarlier : l'importateur ne fait que les formalités douane
+                    correctOrder = [...importCustomsSteps];
+                    riskStep = 12; costStep = 12;
+                    hints = {
+                        risk: "DPU Pontarlier (Importateur) : Le risque est transféré après le déchargement post-acheminement (étape 12). Le vendeur décharge la marchandise chez vous.",
+                        cost: "DPU Pontarlier (Importateur) : Les frais sont transférés après le déchargement post-acheminement (étape 12). Vous ne payez que les formalités d'import."
+                    };
+                } else {
+                    // DPU autre ville : l'importateur doit acheminer depuis le lieu DPU jusqu'à Pontarlier
+                    // Le vendeur a déchargé au lieu convenu (étape 9 = déchargement principal pour ce lieu)
+                    // Étapes importateur : 10 (chargement post-ach), 11 (transport post-ach), 
+                    //                      12 (déchargement post-ach), 13 (formalités douane), 14 (droits et taxes si hors UE)
+                    correctOrder = ['10', '11', '12', ...importCustomsSteps];
+                    riskStep = 9; costStep = 9;
+                    hints = {
+                        risk: "DPU autre ville (Importateur) : Le risque est transféré après le déchargement principal (étape 9). La marchandise est déchargée dans une ville intermédiaire, vous devez ensuite l'acheminer jusqu'à Pontarlier.",
+                        cost: "DPU autre ville (Importateur) : Les frais sont transférés après le déchargement principal (étape 9). Vous prenez en charge le post-acheminement jusqu'à Pontarlier et les formalités d'import."
+                    };
+                }
+            }
+        } else if (code === 'DDP') {
+            // Delivered Duty Paid - vendeur fait tout (ou presque)
+            // ATTENTION: Le déchargement final (étape 12) n'est PAS inclus sauf si DDP Unloaded
+            if (isExport) {
+                if (isIntraEU) {
+                    // Commerce intra-UE : pas de droits et taxes (étape 14), mais formalités douane (étape 13) oui
+                    correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13'];
+                    riskStep = 13; costStep = 13;
+                    hints = {
+                        risk: "DDP intra-UE : Le risque est transféré après les formalités douane import (étape 13). Pas de droits de douane dans l'UE !",
+                        cost: "DDP intra-UE : Les frais sont transférés après les formalités douane import (étape 13). L'étape 14 (droits et taxes) N'EXISTE PAS pour le commerce intra-européen. Le déchargement (ét. 12) reste à la charge de l'acheteur."
+                    };
+                } else {
+                    // Commerce extra-UE : droits et taxes import (étape 14) obligatoires
+                    correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14'];
+                    riskStep = 14; costStep = 14;
+                    hints = {
+                        risk: "DDP extra-UE : Le risque est transféré après les droits et taxes import (étape 14). Le vendeur assume TOUS les risques.",
+                        cost: "DDP extra-UE : Les frais sont transférés après les droits et taxes import (étape 14). Le vendeur paie TOUT y compris les droits de douane. Seul le déchargement final (ét. 12) reste à la charge de l'acheteur."
+                    };
+                }
+            } else {
+                // IMPORTATEUR en DDP : déchargement final + formalités douane import (+ droits/taxes si hors UE)
+                // ATTENTION : Les transferts de risque et de frais sont DIFFÉRENTS !
+                if (isIntraEU) {
+                    // Commerce intra-UE : pas de droits et taxes (étape 14), mais formalités douane (étape 13) oui
+                    correctOrder = ['12', '13'];
+                } else {
+                    // Commerce extra-UE : formalités douane ET droits et taxes
+                    correctOrder = ['12', '13', '14'];
+                }
+                // Le risque est transféré à l'étape 11 (fin du transport post-acheminement)
+                // Les frais sont transférés à l'étape 14 (ou 13 si intra-UE)
+                riskStep = 11;
+                costStep = isIntraEU ? 13 : 14;
+                hints = {
+                    risk: "DDP (Importateur) : Le RISQUE est transféré à l'arrivée, après le transport post-acheminement (étape 11). Vous ne prenez le risque qu'au moment du déchargement.",
+                    cost: isIntraEU ? 
+                        "DDP intra-UE (Importateur) : Les FRAIS sont transférés après les formalités douane (étape 13). Vous effectuez le déchargement final et les formalités douanières (pas de droits de douane dans l'UE)." :
+                        "DDP extra-UE (Importateur) : Les FRAIS sont transférés après les droits et taxes import (étape 14). Vous effectuez le déchargement final, les formalités douanières et payez les droits et taxes."
+                };
+            }
+        }
+        
+        return { correctOrder, riskStep, costStep, hints };
+    }
+
+    const scenarios = generateScenarios();
+    let snapPoints = [];
+
+    // Variables d'état du jeu
+    let currentScenario = null;
+    let lastValidationErrors = [];
+    let score = 0;
+    let streak = 0;
+    let completedScenarios = [];
+    window.completedScenarios = completedScenarios; // Exposer pour la sauvegarde/chargement
+    let hintsUsed = 0;
+    let autoLoadTimeout = null;
+    let attemptCount = 0; // Compteur de tentatives pour le scénario actuel
+
+    // Éléments DOM
+    const gameContainer = document.getElementById('game-container');
+    const scenarioText = document.getElementById('scenario-text');
+    const validateBtn = document.getElementById('validate-btn');
+    const correctionBtn = document.getElementById('correction-btn');
+    const newGameBtn = document.getElementById('new-game-btn');
+    const hintBtn = document.getElementById('hint-btn');
+    const tutorialBtn = document.getElementById('tutorial-btn');
+    const feedbackDiv = document.getElementById('feedback');
+    const riskCursor = document.getElementById('risk-cursor');
+    const costCursor = document.getElementById('cost-cursor');
+    const chainContainer = document.getElementById('logistics-chain');
+    const chainWrapper = document.getElementById('logistics-chain-wrapper');
+    const toolbox = document.getElementById('toolbox');
+    const itemTemplates = document.getElementById('item-templates');
+    
+    // Éléments de score et progression
+    const scoreValue = document.getElementById('score-value');
+    const streakValue = document.getElementById('streak-value');
+    const progressText = document.getElementById('progress-text');
+    const progressFill = document.getElementById('progress-fill');
+    
+    // Éléments du tutoriel
+    const tutorialModal = document.getElementById('tutorial-modal');
+    const closeTutorialBtn = document.querySelector('.close-modal');
+    const prevTutorialBtn = document.getElementById('prev-tutorial');
+    const nextTutorialBtn = document.getElementById('next-tutorial');
+    const tutorialProgress = document.getElementById('tutorial-progress');
+    const tutorialSteps = document.querySelectorAll('.tutorial-step');
+    let currentTutorialStep = 0;
+
+    // --- FONCTIONS POUR CONSTRUIRE L'INTERFACE ---
+    function buildLogisticsChain(isImport) {
+        chainContainer.innerHTML = '';
+        const startIcon = isImport ? '🏬' : '🏭';
+        const endIcon = isImport ? '🏭' : '🏬';
+        const startLabel = isImport ? 'Importateur (Vous)' : 'Exportateur (Vous)';
+        const endLabel = isImport ? 'Exportateur' : 'Importateur';
+
+        const startPoint = document.createElement('div');
+        startPoint.className = 'chain-point';
+        startPoint.id = 'chain-start-point';
+        startPoint.innerHTML = `<div class="icon">${startIcon}</div><div class="label">${startLabel}</div>`;
+        chainContainer.appendChild(startPoint);
+
+        const stepRange = isImport ? [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+        stepRange.forEach(stepNumber => {
+            const dropZone = document.createElement('div');
+            dropZone.className = 'drop-zone';
+            dropZone.dataset.position = stepNumber;
+            chainContainer.appendChild(dropZone);
+        });
+
+        const endPoint = document.createElement('div');
+        endPoint.className = 'chain-point';
+        endPoint.id = 'chain-end-point';
+        endPoint.innerHTML = `<div class="icon">${endIcon}</div><div class="label">${endLabel}</div>`;
+        chainContainer.appendChild(endPoint);
+    }
+    
+    function setupResizableZones(isImport) {
+        let oldZones = chainWrapper.querySelector('#logistics-zones');
+        if (oldZones) oldZones.remove();
+
+        const zonesContainer = document.createElement('div');
+        zonesContainer.id = 'logistics-zones';
+        chainWrapper.appendChild(zonesContainer);
+
+        const startPointWidth = document.querySelector('.chain-point').offsetWidth;
+        const chainWidth = chainContainer.offsetWidth;
+        const totalDropZoneWidth = chainWidth - (2 * startPointWidth);
+
+        const initialWidth1 = Math.round(totalDropZoneWidth * 0.4);
+        const initialWidth2 = Math.round(totalDropZoneWidth * 0.2);
+        const initialWidth3 = totalDropZoneWidth - initialWidth1 - initialWidth2;
+
+        const zone1Props = isImport ? 
+            { id: 'import-zone', text: "Pays d'Import", color: 'rgba(23, 162, 184, 0.2)' } : 
+            { id: 'export-zone', text: "Pays d'Export", color: 'rgba(40, 167, 69, 0.2)' };
+        const zone2Props = { id: 'international-zone', text: 'Transport International', color: 'rgba(255, 193, 7, 0.2)' };
+        const zone3Props = isImport ? 
+            { id: 'export-zone', text: "Pays d'Export", color: 'rgba(40, 167, 69, 0.2)' } : 
+            { id: 'import-zone', text: "Pays d'Import", color: 'rgba(23, 162, 184, 0.2)' };
+
+        const zone1 = createZone(zone1Props, startPointWidth, initialWidth1);
+        const zone2 = createZone(zone2Props, startPointWidth + initialWidth1, initialWidth2);
+        const zone3 = createZone(zone3Props, startPointWidth + initialWidth1 + initialWidth2, initialWidth3);
+
+        zonesContainer.appendChild(zone1);
+        zonesContainer.appendChild(zone2);
+        zonesContainer.appendChild(zone3);
+        
+        const allZones = [zone1, zone2, zone3];
+
+        const handle1 = createHandle(zone1.offsetLeft + zone1.offsetWidth);
+        zonesContainer.appendChild(handle1);
+        
+        const handle2 = createHandle(zone2.offsetLeft + zone2.offsetWidth);
+        zonesContainer.appendChild(handle2);
+
+        makeResizableHandle(handle1, allZones, 0);
+        makeResizableHandle(handle2, allZones, 1);
+    }
+    
+    function createZone(props, left, width) {
+        const zone = document.createElement('div');
+        zone.className = 'zone';
+        zone.id = props.id;
+        zone.textContent = props.text;
+        zone.style.backgroundColor = props.color;
+        zone.style.left = `${left}px`;
+        zone.style.width = `${width}px`;
+        return zone;
+    }
+
+    function createHandle(left) {
+        const handle = document.createElement('div');
+        handle.className = 'resize-handle';
+        handle.style.left = `${left}px`;
+        return handle;
+    }
+
+    function makeResizableHandle(handle, zones, indexToResize) {
+        const zoneA = zones[indexToResize];
+        const zoneB = zones[indexToResize + 1];
+        
+        let isResizing = false;
+        let startX = 0;
+        let startWidthA = 0;
+        let startWidthB = 0;
+        let startLeftB = 0;
+        let maxMovement = 0;
+        let minMovement = 0;
+
+        handle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            startX = e.clientX;
+            
+            startWidthA = zoneA.offsetWidth;
+            startWidthB = zoneB.offsetWidth;
+            startLeftB = zoneB.offsetLeft;
+            
+            maxMovement = startWidthB - 50;
+            minMovement = -(startWidthA - 50);
+
+            document.body.style.cursor = 'ew-resize';
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            let deltaX = e.clientX - startX;
+            
+            if (deltaX > maxMovement) deltaX = maxMovement;
+            if (deltaX < minMovement) deltaX = minMovement;
+            
+            zoneA.style.width = `${startWidthA + deltaX}px`;
+            zoneB.style.width = `${startWidthB - deltaX}px`;
+            
+            zoneB.style.left = `${startLeftB + deltaX}px`;
+            handle.style.left = `${startLeftB + deltaX}px`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isResizing) {
+                isResizing = false;
+                document.body.style.cursor = 'default';
+            }
+        });
+    }
+
+    function createStepNumbers(isImport) {
+        let oldNumbers = chainWrapper.querySelector('#step-numbers-container');
+        if (oldNumbers) oldNumbers.remove();
+
+        const numbersContainer = document.createElement('div');
+        numbersContainer.id = 'step-numbers-container';
+        chainWrapper.appendChild(numbersContainer);
+
+        const dropZones = document.querySelectorAll('.drop-zone');
+        dropZones.forEach((zone, index) => {
+            const stepNum = document.createElement('div');
+            stepNum.className = 'step-number';
+            const displayNum = parseInt(zone.dataset.position);
+            stepNum.textContent = displayNum;
+            stepNum.style.left = zone.offsetLeft + 'px';
+            numbersContainer.appendChild(stepNum);
+        });
+    }
+
+    function calculateSnapPoints() {
+        const dropZone = document.querySelector('.drop-zone');
+        if (!dropZone) return;
+        const dropZoneStyle = window.getComputedStyle(dropZone);
+        const dropZoneWidth = parseFloat(dropZoneStyle.width);
+        const dropZoneMargin = parseFloat(dropZoneStyle.marginLeft) + parseFloat(dropZoneStyle.marginRight);
+        const pointWidth = dropZoneWidth + dropZoneMargin;
+        const startPointWidth = document.querySelector('.chain-point').offsetWidth;
+        
+        snapPoints = [];
+        snapPoints.push(startPointWidth + (pointWidth / 2)); 
+        
+        for (let i = 1; i <= 14; i++) {
+            const leftPosition = startPointWidth + (i * pointWidth) + (pointWidth / 2);
+            snapPoints.push(leftPosition);
+        }
+    }
+
+    function populateAndShuffleToolbox() {
+        toolbox.innerHTML = '';
+        const allTemplates = itemTemplates.querySelectorAll('.draggable-item');
+        
+        // TOUTES les étapes sont proposées pour développer l'esprit d'analyse
+        allTemplates.forEach(template => {
+            const clone = template.cloneNode(true);
+            toolbox.appendChild(clone);
+        });
+        
+        shuffleToolbox();
+    }
+
+    function shuffleToolbox() {
+        const items = Array.from(toolbox.children);
+        for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            toolbox.appendChild(items[j]);
+        }
+    }
+
+    function resetBoard() {
+        clearTimeout(autoLoadTimeout);
+        document.querySelectorAll('.drop-zone .draggable-item').forEach(item => toolbox.appendChild(item));
+        
+        // Réactiver la zone de jeu
+        const gamePlayArea = document.getElementById('game-play-area');
+        if (gamePlayArea) {
+            gamePlayArea.classList.remove('game-area-disabled');
+        }
+        
+        if (window.initV24Cursors) {
+            setTimeout(() => window.initV24Cursors(), 100);
+        }
+
+        feedbackDiv.style.display = 'none'; 
+        feedbackDiv.className = '';
+        correctionBtn.style.display = 'none';
+        gameContainer.classList.remove('disabled');
+        hintsUsed = 0;
+        attemptCount = 0; // Réinitialiser le compteur
+        hintBtn.disabled = false;
+        hintBtn.textContent = "Obtenir un indice";
+    }
+
+    function updateScore(points) {
+        score += points;
+        scoreValue.textContent = score;
+        scoreValue.classList.add('pulse');
+        setTimeout(() => scoreValue.classList.remove('pulse'), 1000);
+    }
+
+    function updateStreak(reset = false) {
+        streak = reset ? 0 : streak + 1;
+        streakValue.textContent = streak;
+    }
+
+    function updateProgress() {
+        const totalScenarios = scenarios.length;
+        const completedCount = completedScenarios.length;
+        progressText.textContent = `${completedCount}/${totalScenarios}`;
+        progressFill.style.width = `${(completedCount / totalScenarios) * 100}%`;
+    }
+
+    function loadNewScenario() {
+        resetBoard();
+        
+        // S'assurer que la zone de jeu est réactivée
+        const gamePlayArea = document.getElementById('game-play-area');
+        if (gamePlayArea) {
+            gamePlayArea.classList.remove('game-area-disabled');
+        }
+        
+        let availableScenarios = scenarios.filter(s => !completedScenarios.includes(s.id));
+        if (availableScenarios.length === 0) {
+            completedScenarios = [];
+            availableScenarios = [...scenarios];
+        }
+        
+        currentScenario = availableScenarios[Math.floor(Math.random() * availableScenarios.length)];
+        window.currentScenario = currentScenario;
+        const isImport = currentScenario.role === 'IMPORTATEUR';
+
+        buildLogisticsChain(isImport);
+        calculateSnapPoints();
+        setupResizableZones(isImport);
+        createStepNumbers(isImport);
+        
+        let scenarioHTML = `<p><strong>Votre Rôle :</strong> ${currentScenario.role} à ${currentScenario.playerLocation}.</p>`;
+        scenarioHTML += `<p><strong>Votre Partenaire :</strong> ${currentScenario.role === 'EXPORTATEUR' ? 'Client (Importateur)' : 'Fournisseur (Exportateur)'} à ${currentScenario.partnerLocation}.</p>`;
+        scenarioHTML += `<p><strong>Incoterm :</strong> ${currentScenario.incoterm}.</p>`;
+        scenarioHTML += `<p><strong>Objectif :</strong> Placez les étapes logistiques dont vous êtes responsable et positionnez les curseurs de transfert.</p>`;
+        scenarioHTML += `<p style="background-color: #e7f3ff; padding: 8px; border-radius: 5px; font-size: 0.9em; margin-top: 10px;"><strong>💡 Rappel :</strong> Toutes les étapes (1-14) et tous les modes de transport sont proposés. Analysez bien pour ne choisir que ceux qui vous concernent !</p>`;
+        scenarioText.innerHTML = scenarioHTML;
+        
+        populateAndShuffleToolbox();
+        setupDragAndDrop();
+
+        if (window.initV24Cursors) {
+            setTimeout(() => window.initV24Cursors(), 200);
+        }
+    }
+    
+    function showHint() {
+        if (!currentScenario) return;
+        hintsUsed++;
+        updateScore(-5);
+        const hintType = Math.random() > 0.5 ? 'risk' : 'cost';
+        const hintText = currentScenario.hints[hintType];
+        feedbackDiv.className = 'hint';
+        feedbackDiv.innerHTML = `<strong>Indice (${hintsUsed}/3) :</strong> ${hintText}<br><small>Chaque indice utilisé réduit votre score de 5 points.</small>`;
+        feedbackDiv.style.display = 'block';
+        if (hintsUsed >= 3) {
+            hintBtn.disabled = true;
+            hintBtn.textContent = "Plus d'indices";
+        }
+    }
+
+    function showCorrection() {
+        if (!currentScenario || lastValidationErrors.length === 0 || attemptCount < 3) {
+            // Si moins de 3 tentatives, afficher un message encourageant
+            if (attemptCount < 3) {
+                feedbackDiv.className = 'hint';
+                feedbackDiv.innerHTML = `<strong>💪 Continuez vos efforts !</strong><br>La correction sera disponible après ${3 - attemptCount} tentative(s) supplémentaire(s). Vous pouvez y arriver !`;
+                feedbackDiv.style.display = 'block';
+            }
+            return;
+        }
+        
+        // Désactiver uniquement la zone de jeu, pas les boutons
+        const gamePlayArea = document.getElementById('game-play-area');
+        gamePlayArea.classList.add('game-area-disabled');
+        
+        document.querySelectorAll('.drop-zone').forEach(zone => zone.innerHTML = '');
+        const allTemplates = itemTemplates.querySelectorAll('.draggable-item');
+
+        currentScenario.correctOrder.forEach(stepId => {
+            const itemToClone = Array.from(allTemplates).find(item => item.dataset.step === stepId);
+            if (itemToClone) {
+                const clone = itemToClone.cloneNode(true);
+                const zone = document.querySelector(`.drop-zone[data-position="${stepId}"]`);
+                if (zone) zone.appendChild(clone);
+            }
+        });
+        
+        if (window.initV24Cursors) {
+            setTimeout(() => {
+                const riskCursorV24 = document.getElementById('risk-cursor-v24');
+                const costCursorV24 = document.getElementById('cost-cursor-v24');
+                
+                // Les étapes sont toujours les étapes réelles (pas de transformation)
+                // Le schéma importateur inverse l'ordre d'affichage mais garde les numéros d'étape
+                const displayRiskStep = currentScenario.riskTransferAfterStep;
+                const displayCostStep = currentScenario.costTransferAfterStep;
+                
+                const drops = Array.from(document.querySelectorAll('.drop-zone'));
+                const chain = document.getElementById('logistics-chain');
+                const chainRect = chain.getBoundingClientRect();
+                
+                // Trouver la drop zone correspondant à l'étape
+                const riskDrop = drops.find(d => parseInt(d.dataset.position) === displayRiskStep);
+                const costDrop = drops.find(d => parseInt(d.dataset.position) === displayCostStep);
+                
+                if (riskDrop) {
+                    const riskRect = riskDrop.getBoundingClientRect();
+                    const riskPercent = ((riskRect.left + riskRect.right) / 2 - chainRect.left) / chainRect.width * 100;
+                    riskCursorV24.style.left = riskPercent + '%';
+                    
+                    // Mettre à jour le badge
+                    const badgeRisk = document.getElementById('v24-badge-risk');
+                    if (badgeRisk) badgeRisk.textContent = 'Ét. ' + displayRiskStep;
+                }
+                
+                if (costDrop) {
+                    const costRect = costDrop.getBoundingClientRect();
+                    const costPercent = ((costRect.left + costRect.right) / 2 - chainRect.left) / chainRect.width * 100;
+                    costCursorV24.style.left = costPercent + '%';
+                    
+                    // Mettre à jour le badge
+                    const badgeCost = document.getElementById('v24-badge-cost');
+                    if (badgeCost) badgeCost.textContent = 'Ét. ' + displayCostStep;
+                }
+                
+                // Mettre à jour les curseurs legacy pour la validation (avec la transformation pour importateur)
+                const legacyRisk = document.getElementById('risk-cursor');
+                const legacyCost = document.getElementById('cost-cursor');
+                const isImport = currentScenario.role === 'IMPORTATEUR';
+                
+                if (legacyRisk) {
+                    legacyRisk.dataset.step = String(isImport ? (14 - displayRiskStep) : displayRiskStep);
+                }
+                if (legacyCost) {
+                    legacyCost.dataset.step = String(isImport ? (14 - displayCostStep) : displayCostStep);
+                }
+            }, 300);
+        }
+
+        feedbackDiv.className = 'correction';
+        let correctionHTML = `<h3>✅ Correction pour l'Incoterm ${currentScenario.incoterm}</h3>`;
+        correctionHTML += `<p><strong>Vos erreurs identifiées :</strong></p><ul>`;
+        lastValidationErrors.forEach(error => {
+            correctionHTML += `<li>🔍 ${error}</li>`;
+        });
+        correctionHTML += `</ul><hr style="margin: 15px 0;">`;
+        correctionHTML += `<p><strong>📚 Règles essentielles de cet Incoterm :</strong></p><ul>`;
+        correctionHTML += `<li><strong>Transfert de RISQUE :</strong> ${currentScenario.hints.risk}</li>`;
+        correctionHTML += `<li><strong>Transfert de FRAIS :</strong> ${currentScenario.hints.cost}</li></ul>`;
+        correctionHTML += `<p style="margin-top:15px; padding: 10px; background-color: #e7f3ff; border-radius: 5px;">`;
+        correctionHTML += `💡 <strong>Conseil :</strong> Observez bien la solution ci-dessus, puis lancez une <strong>Nouvelle Partie</strong> pour vous entraîner sur un autre scénario !</p>`;
+        feedbackDiv.innerHTML = correctionHTML;
+        updateScore(-10);
+    }
+
+    // Gestion du glisser-déposer
+    let draggedElement = null;
+    function makeDraggable(element) {
+        element.addEventListener('dragstart', (e) => { 
+            draggedElement = e.target; 
+            e.target.classList.add('dragging'); 
+        });
+        element.addEventListener('dragend', (e) => { 
+            e.target.classList.remove('dragging'); 
+        });
+    }
+
+    function setupDragAndDrop() {
+        document.querySelectorAll('.draggable-item').forEach(makeDraggable);
+        const dropZones = document.querySelectorAll('#logistics-chain .drop-zone');
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', (e) => { 
+                e.preventDefault(); 
+                zone.classList.add('drag-over'); 
+            });
+            zone.addEventListener('dragleave', () => { 
+                zone.classList.remove('drag-over'); 
+            });
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault(); 
+                zone.classList.remove('drag-over');
+                if (draggedElement) {
+                    if (zone.firstChild) toolbox.appendChild(zone.firstChild);
+                    if (draggedElement.parentElement.classList.contains('drop-zone')) draggedElement.parentElement.innerHTML = '';
+                    zone.appendChild(draggedElement);
+                }
+            });
+        });
+
+        toolbox.addEventListener('dragover', (e) => { e.preventDefault(); });
+        toolbox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (draggedElement && draggedElement.parentElement.classList.contains('drop-zone')) {
+                draggedElement.parentElement.innerHTML = '';
+                toolbox.appendChild(draggedElement);
+            }
+        });
+    }
+
+    // --- VALIDATION ---
+    validateBtn.addEventListener('click', () => {
+        if (!currentScenario) return;
+        
+        feedbackDiv.style.display = 'block'; 
+        feedbackDiv.className = ''; 
+        lastValidationErrors = [];
+
+        const placedItems = document.querySelectorAll('#logistics-chain .drop-zone .draggable-item');
+        const playerOrderMap = new Map();
+        placedItems.forEach(item => {
+            const position = parseInt(item.parentElement.dataset.position, 10);
+            playerOrderMap.set(position, item.dataset.step);
+        });
+
+        const playerOrder = Array.from(playerOrderMap.entries())
+            .sort((a, b) => a[0] - b[0])
+            .map(entry => entry[1]);
+        
+        const correctSteps = new Set(currentScenario.correctOrder);
+        const placedSteps = new Set(playerOrder);
+        let stepsAreCorrect = correctSteps.size === placedSteps.size && [...correctSteps].every(step => placedSteps.has(step));
+
+        if (!stepsAreCorrect) {
+            lastValidationErrors.push("Erreur dans la chaîne logistique : vérifiez les étapes que vous avez placées.");
+        }
+        
+        const orderIsCorrect = JSON.stringify(playerOrder) === JSON.stringify(currentScenario.correctOrder);
+        if(stepsAreCorrect && !orderIsCorrect) {
+            lastValidationErrors.push("Erreur dans l'ordre des étapes de la chaîne logistique.");
+        }
+
+        // Vérification des étapes 13 et 14 (formalités et droits d'import)
+        const incotermCode = currentScenario.incoterm.split(' ')[0];
+        const isExporter = currentScenario.role === 'EXPORTATEUR';
+        
+        // Vérifier si c'est du commerce intra-européen
+        const isIntraEU = currentScenario.exporterCity && currentScenario.importerCity && 
+                          isIntraEuropeanTrade(currentScenario.exporterCity, currentScenario.importerCity);
+        
+        // Règles pour les étapes 13 et 14 :
+        // - L'exportateur ne doit avoir ces étapes QUE pour DDP
+        // - L'importateur doit avoir ces étapes (sauf DDP où il n'a que l'étape 12)
+        // - L'étape 14 n'existe pas pour le commerce intra-UE
+        
+        if (isExporter) {
+            // Exportateur : les étapes 13 et 14 sont réservées à DDP
+            if (incotermCode !== 'DDP') {
+                if (playerOrder.includes('13') || playerOrder.includes('14')) {
+                    lastValidationErrors.push(`Erreur : En tant qu'exportateur avec ${incotermCode}, les étapes "Formalités douane import" (13) et "Droits et taxes import" (14) ne vous incombent pas.`);
+                }
+            } else {
+                // DDP Exportateur
+                if (!playerOrder.includes('13')) {
+                    lastValidationErrors.push(`Erreur : Pour l'incoterm DDP (exportateur), vous devez inclure les "Formalités douane import" (étape 13).`);
+                }
+                if (isIntraEU) {
+                    if (playerOrder.includes('14')) {
+                        lastValidationErrors.push(`Erreur : Pour le DDP intra-européen (${currentScenario.exporterCity.country} ↔ ${currentScenario.importerCity.country}), l'étape 14 "Droits et taxes import" ne doit PAS être incluse (pas de droits de douane dans l'UE).`);
+                    }
+                } else {
+                    if (!playerOrder.includes('14')) {
+                        lastValidationErrors.push(`Erreur : Pour le DDP extra-européen (${currentScenario.exporterCity.country} ↔ ${currentScenario.importerCity.country}), vous devez inclure les "Droits et taxes import" (étape 14).`);
+                    }
+                }
+            }
+        } else {
+            // Importateur : les étapes 13 et 14 lui incombent (sauf pour DDP)
+            if (incotermCode === 'DDP') {
+                // DDP Importateur : ne doit avoir QUE l'étape 12
+                if (playerOrder.includes('13') || playerOrder.includes('14')) {
+                    lastValidationErrors.push(`Erreur : En DDP (importateur), le vendeur s'occupe des formalités douanières. Vous n'avez que le déchargement final (étape 12) à effectuer.`);
+                }
+            } else {
+                // Autres incoterms : l'importateur doit faire les formalités d'import
+                if (!playerOrder.includes('13')) {
+                    lastValidationErrors.push(`Erreur : En tant qu'importateur avec ${incotermCode}, vous devez effectuer les "Formalités douane import" (étape 13).`);
+                }
+                if (!isIntraEU && !playerOrder.includes('14')) {
+                    lastValidationErrors.push(`Erreur : En tant qu'importateur hors UE avec ${incotermCode}, vous devez payer les "Droits et taxes import" (étape 14).`);
+                }
+                if (isIntraEU && playerOrder.includes('14')) {
+                    lastValidationErrors.push(`Erreur : Pour le commerce intra-européen (${currentScenario.exporterCity.country} ↔ ${currentScenario.importerCity.country}), l'étape 14 "Droits et taxes import" ne doit PAS être incluse (pas de droits de douane dans l'UE).`);
+                }
+            }
+        }
+
+        // Vérification du mode de transport
+        const maritimeIncoterms = ['FAS', 'FOB', 'CFR', 'CIF'];
+        const mainTransportItem = document.querySelector('#logistics-chain .drop-zone .draggable-item[data-step="7"]');
+        
+        if (mainTransportItem) {
+            const transportType = mainTransportItem.dataset.transport; // 'road', 'air', 'sea', 'sea-air', 'sea-road', 'air-road', 'all'
+            
+            // Pour les incoterms maritimes, seul le bateau (ou combinaisons incluant le bateau) est accepté
+            if (maritimeIncoterms.includes(incotermCode)) {
+                if (transportType !== 'sea' && transportType !== 'sea-air' && transportType !== 'sea-road' && transportType !== 'all') {
+                    lastValidationErrors.push(`Erreur : L'incoterm ${incotermCode} est exclusivement maritime. Le transport principal doit inclure le bateau 🚢.`);
+                }
+            } else {
+                // Pour les autres incoterms, vérifier la cohérence géographique
+                if (currentScenario.exporterCity && currentScenario.importerCity) {
+                    const validModes = determineValidTransportModes(currentScenario.exporterCity, currentScenario.importerCity);
+                    
+                    if (!isTransportValid(transportType, validModes)) {
+                        // Construire le message d'erreur selon les modes valides
+                        let validModesText = '';
+                        if (validModes.length === 1) {
+                            const modeNames = { 'road': 'camion 🚚', 'air': 'avion ✈️', 'sea': 'bateau 🚢' };
+                            validModesText = modeNames[validModes[0]];
+                        } else if (validModes.length === 2) {
+                            const modeNames = { 'road': 'camion 🚚', 'air': 'avion ✈️', 'sea': 'bateau 🚢' };
+                            validModesText = `${modeNames[validModes[0]]} ou ${modeNames[validModes[1]]}`;
+                        } else {
+                            validModesText = 'camion 🚚, avion ✈️ ou bateau 🚢';
+                        }
+                        
+                        lastValidationErrors.push(`Erreur de géographie : Entre ${currentScenario.exporterCity.country} et ${currentScenario.importerCity.country}, le transport principal doit être par ${validModesText}.`);
+                    }
+                }
+            }
+        }
+        
+        let expectedRisk = currentScenario.riskTransferAfterStep;
+        let expectedCost = currentScenario.costTransferAfterStep;
+        if (currentScenario && currentScenario.role === 'IMPORTATEUR') {
+            expectedRisk = 14 - expectedRisk;
+            expectedCost = 14 - expectedCost;
+        }
+        const riskStep = parseInt(riskCursor.dataset.step, 10);
+        const costStep = parseInt(costCursor.dataset.step, 10);
+
+        if (riskStep !== expectedRisk) {
+            lastValidationErrors.push('Erreur dans le positionnement du transfert de risque.');
+        }
+        if (costStep !== expectedCost) {
+            lastValidationErrors.push('Erreur dans le positionnement du transfert de frais.');
+        }
+
+        // Enregistrer la partie dans l'historique
+        const transportItem = document.querySelector('#logistics-chain .drop-zone .draggable-item[data-step="7"]');
+        const transportChosen = transportItem ? transportItem.dataset.transport : 'none';
+        
+        if (typeof window.recordGameResult === 'function') {
+            window.recordGameResult(
+                currentScenario,
+                {
+                    placedSteps: playerOrder,
+                    riskStep: riskStep,
+                    costStep: costStep,
+                    transportChosen: transportChosen
+                },
+                lastValidationErrors.length === 0,
+                [...lastValidationErrors]
+            );
+        }
+
+        if (lastValidationErrors.length === 0) {
+            feedbackDiv.className = 'success';
+            feedbackDiv.innerHTML = `🎉 Parfait ! En tant que ${currentScenario.role}, votre analyse pour l'Incoterm ${currentScenario.incoterm} est excellente.`;
+            correctionBtn.style.display = 'none';
+            
+            if (!completedScenarios.includes(currentScenario.id)) {
+                completedScenarios.push(currentScenario.id);
+                updateProgress();
+            }
+            
+            let pointsEarned = currentScenario.basePoints - (hintsUsed * 5) - (attemptCount * 2);
+            if (pointsEarned < 0) pointsEarned = 0;
+            updateScore(pointsEarned);
+            updateStreak();
+            
+            gameContainer.classList.add('pulse');
+            autoLoadTimeout = setTimeout(() => {
+                gameContainer.classList.remove('pulse');
+                loadNewScenario();
+            }, 3000);
+        } else {
+            attemptCount++; // Incrémenter le compteur d'erreurs
+            
+            feedbackDiv.className = 'error';
+            let errorHTML = "🤔 Pas tout à fait. Voici les erreurs :<br><ul>" + lastValidationErrors.map(msg => `<li>${msg}</li>`).join('') + "</ul><br>";
+            
+            // Message adapté selon le nombre de tentatives
+            if (attemptCount === 1) {
+                errorHTML += "💡 <strong>Conseil :</strong> Relisez attentivement les règles de cet Incoterm et réessayez !";
+            } else if (attemptCount === 2) {
+                errorHTML += "💭 <strong>Tentative 2/3 :</strong> Analysez bien chaque étape et l'emplacement des curseurs. Un indice peut vous aider !";
+            } else if (attemptCount >= 3) {
+                errorHTML += "📚 <strong>Tentative " + attemptCount + "/3 :</strong> Vous pouvez maintenant consulter la correction pour mieux comprendre.";
+                correctionBtn.style.display = 'inline-block'; // Afficher le bouton après 3 tentatives
+            }
+            
+            feedbackDiv.innerHTML = errorHTML;
+            
+            updateStreak(true);
+            
+            gameContainer.classList.add('shake');
+            setTimeout(() => gameContainer.classList.remove('shake'), 500);
+        }
+    });
+
+    // --- BOUTONS ---
+    correctionBtn.addEventListener('click', () => {
+        clearTimeout(autoLoadTimeout);
+        showCorrection();
+    });
+    newGameBtn.addEventListener('click', () => {
+        clearTimeout(autoLoadTimeout);
+        loadNewScenario();
+    });
+    hintBtn.addEventListener('click', showHint);
+    
+    // --- TUTORIEL ---
+    tutorialBtn.addEventListener('click', () => {
+        tutorialModal.style.display = 'block';
+        currentTutorialStep = 0;
+        showTutorialStep(0);
+    });
+    
+    closeTutorialBtn.addEventListener('click', () => {
+        tutorialModal.style.display = 'none';
+    });
+    
+    window.addEventListener('click', (e) => {
+        if (e.target === tutorialModal) {
+            tutorialModal.style.display = 'none';
+        }
+    });
+    
+    prevTutorialBtn.addEventListener('click', () => {
+        if (currentTutorialStep > 0) {
+            currentTutorialStep--;
+            showTutorialStep(currentTutorialStep);
+        }
+    });
+    
+    nextTutorialBtn.addEventListener('click', () => {
+        if (currentTutorialStep < tutorialSteps.length - 1) {
+            currentTutorialStep++;
+            showTutorialStep(currentTutorialStep);
+        } else {
+            tutorialModal.style.display = 'none';
+        }
+    });
+    
+    function showTutorialStep(stepIndex) {
+        tutorialSteps.forEach((step, index) => {
+            step.classList.toggle('active', index === stepIndex);
+        });
+        
+        tutorialProgress.textContent = `${stepIndex + 1} / ${tutorialSteps.length}`;
+        prevTutorialBtn.disabled = stepIndex === 0;
+        nextTutorialBtn.textContent = stepIndex === tutorialSteps.length - 1 ? 'Terminer' : 'Suivant';
+    }
+
+    // --- REDIMENSIONNEMENT ---
+    window.addEventListener('resize', () => {
+        if (currentScenario) {
+            const isImport = currentScenario.role === 'IMPORTATEUR';
+            calculateSnapPoints();
+            setupResizableZones(isImport);
+            createStepNumbers(isImport);
+            if (window.initV24Cursors) {
+                setTimeout(() => window.initV24Cursors(), 200);
+            }
+        }
+    });
+    
+    // --- INITIALISATION ---
+    loadNewScenario();
+    updateProgress();
+});
+</script>
+
+<script>
+/* V24 cursor system - permet le chevauchement des curseurs */
+(function(){
+  const chain = document.getElementById('logistics-chain');
+  const dropsSelector = '.drop-zone';
+  const cursorRisk = document.getElementById('risk-cursor-v24');
+  const cursorCost = document.getElementById('cost-cursor-v24');
+  const badgeRisk = document.getElementById('v24-badge-risk');
+  const badgeCost = document.getElementById('v24-badge-cost');
+
+  function getDropCentersPercent(){
+    const drops = Array.from(document.querySelectorAll(dropsSelector));
+    if(drops.length===0) return [];
+    const rect = chain.getBoundingClientRect();
+    const centers = drops.map(d => {
+      const r = d.getBoundingClientRect();
+      return ((r.left + r.right)/2 - rect.left) / rect.width * 100;
+    });
+    const leftExtra = Math.max(0, (centers[0] || 0) - (centers[1] - centers[0] || 5));
+    const rightExtra = Math.min(100, (centers[centers.length-1] || 100) + (centers[1]-centers[0] || 5));
+    centers.unshift(Math.max(0, leftExtra));
+    centers.push(Math.min(100, rightExtra));
+    return centers;
+  }
+
+  function nearestIndex(percent, centers){
+    let best=0, minD=Infinity;
+    centers.forEach((c,i)=>{ const d=Math.abs(c-percent); if(d<minD){minD=d;best=i;} });
+    return best;
+  }
+
+  function updateBadgeAndDatasets(cursorEl, percent){
+    const centers = getDropCentersPercent();
+    const idx = nearestIndex(percent, centers);
+    
+    const drops = Array.from(document.querySelectorAll(dropsSelector));
+    let displayStep = 0;
+    
+    if (idx === 0) {
+      displayStep = 0;
+    } else if (idx > 0 && idx <= drops.length) {
+      const dropZone = drops[idx - 1];
+      if (dropZone) {
+        displayStep = parseInt(dropZone.dataset.position) || 0;
+      }
+    } else if (idx > drops.length) {
+      const lastDrop = drops[drops.length - 1];
+      displayStep = lastDrop ? parseInt(lastDrop.dataset.position) || 14 : 14;
+    }
+    
+    if(cursorEl===cursorRisk){
+      badgeRisk.textContent = 'Ét. ' + displayStep;
+      const legacy = document.getElementById('risk-cursor');
+      if(legacy) {
+        const isImport = window.currentScenario && window.currentScenario.role === 'IMPORTATEUR';
+        const mappedStep = isImport ? (14 - displayStep) : displayStep;
+        legacy.dataset.step = String(mappedStep);
+      }
+    } else if(cursorEl===cursorCost){
+      badgeCost.textContent = 'Ét. ' + displayStep;
+      const legacy = document.getElementById('cost-cursor');
+      if(legacy) {
+        const isImport = window.currentScenario && window.currentScenario.role === 'IMPORTATEUR';
+        const mappedStep = isImport ? (14 - displayStep) : displayStep;
+        legacy.dataset.step = String(mappedStep);
+      }
+    }
+  }
+
+  function makeDraggable(cursorEl){
+    let dragging=false, startX=0, startPercent=0;
+    const rectFor = () => chain.getBoundingClientRect();
+    function down(e){
+      e.preventDefault();
+      dragging=true;
+      startX = e.touches ? e.touches[0].clientX : e.clientX;
+      const leftStr = cursorEl.style.left || cursorEl.getAttribute('data-percent') || '0%';
+      startPercent = parseFloat(leftStr.replace('%','')) || 0;
+      cursorEl.style.transition = 'none';
+    }
+    function move(e){
+      if(!dragging) return;
+      const x = e.touches ? e.touches[0].clientX : e.clientX;
+      const dx = x - startX;
+      const rect = rectFor();
+      const deltaPercent = dx / rect.width * 100;
+      let newPercent = startPercent + deltaPercent;
+      newPercent = Math.max(0, Math.min(100, newPercent));
+      cursorEl.style.left = newPercent + '%';
+      cursorEl.setAttribute('data-percent', String(newPercent));
+      updateBadgeAndDatasets(cursorEl, newPercent);
+    }
+    function up(e){
+      if(!dragging) return;
+      dragging=false;
+      const percent = parseFloat(cursorEl.style.left.replace('%','')) || 0;
+      const centers = getDropCentersPercent();
+      const idx = nearestIndex(percent, centers);
+      const snap = centers[idx];
+      cursorEl.style.transition = 'left 180ms cubic-bezier(.2,.9,.3,1)';
+      cursorEl.style.left = snap + '%';
+      cursorEl.setAttribute('data-percent', String(snap));
+      updateBadgeAndDatasets(cursorEl, snap);
+    }
+    cursorEl.addEventListener('mousedown', down);
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    cursorEl.addEventListener('touchstart', down, {passive:false});
+    document.addEventListener('touchmove', move, {passive:false});
+    document.addEventListener('touchend', up);
+  }
+
+  function initV24(){
+    if(!chain) return;
+    const chainRect = chain.getBoundingClientRect();
+    const parent = document.getElementById('transfer-cursors-container-v24');
+    if(parent){
+      parent.style.width = chainRect.width + 'px';
+      const wrapperRect = chain.parentElement.getBoundingClientRect();
+      parent.style.marginLeft = (chainRect.left - wrapperRect.left) + 'px';
+    }
+    cursorRisk.style.left = '0%';
+    cursorCost.style.left = '0%';
+    updateBadgeAndDatasets(cursorRisk, 0);
+    updateBadgeAndDatasets(cursorCost, 0);
+    makeDraggable(cursorRisk);
+    makeDraggable(cursorCost);
+  }
+
+  window.addEventListener('resize', function(){ setTimeout(initV24,120); });
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(initV24,180); });
+  setTimeout(initV24,300);
+
+  window.initV24Cursors = initV24;
+})();
+</script>
+
+<!-- Script des exemples pédagogiques -->
+<script>
+(function() {
+    // Définition des étapes avec leurs icônes et labels
+    const allSteps = {
+        '1': { icon: '📦', label: 'Emballage', fullLabel: 'Emballage de la marchandise' },
+        '2': { icon: '📋', label: 'Douane Export', fullLabel: 'Formalités douane export' },
+        '3': { icon: '⬆️', label: 'Charg. Pré-ach.', fullLabel: 'Chargement pré-acheminement' },
+        '4': { icon: '🚚', label: 'Transport Pré-ach.', fullLabel: 'Transport pré-acheminement' },
+        '5': { icon: '⬇️', label: 'Déch. Pré-ach.', fullLabel: 'Déchargement pré-acheminement' },
+        '6': { icon: '⬆️', label: 'Charg. Principal', fullLabel: 'Chargement transport principal' },
+        '7': { icon: '🚢', label: 'Transport Principal', fullLabel: 'Transport principal (maritime/aérien)' },
+        '8': { icon: '🛡️', label: 'Assurance', fullLabel: 'Assurance transport' },
+        '9': { icon: '⬇️', label: 'Déch. Principal', fullLabel: 'Déchargement transport principal' },
+        '10': { icon: '⬆️', label: 'Charg. Post-ach.', fullLabel: 'Chargement post-acheminement' },
+        '11': { icon: '🚚', label: 'Transport Post-ach.', fullLabel: 'Transport post-acheminement' },
+        '12': { icon: '⬇️', label: 'Déch. Post-ach.', fullLabel: 'Déchargement post-acheminement' },
+        '13': { icon: '📄', label: 'Douane Import', fullLabel: 'Formalités douane import' },
+        '14': { icon: '💰', label: 'Droits/Taxes', fullLabel: 'Droits et taxes import' }
+    };
+    
+    // Définition des deux exemples
+    const examples = {
+        1: {
+            title: 'Exportateur DDP New York',
+            role: 'EXPORTATEUR',
+            playerLocation: 'Pontarlier, France',
+            partnerLocation: 'New York, États-Unis',
+            incoterm: 'DDP New York',
+            // En DDP simple (pas DDP Unloaded), l'exportateur fait les étapes 1-11, 13, 14 (pas le déchargement post-ach.)
+            steps: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14'],
+            riskTransfer: 'Après étape 11 (transport post-acheminement)',
+            costTransfer: 'Après étape 14 (droits et taxes import)',
+            explanations: {
+                '1': "📦 <strong>Étape 1 - Emballage :</strong> Vous emballez la marchandise à Pontarlier pour qu'elle soit prête à être expédiée.",
+                '2': "📋 <strong>Étape 2 - Douane Export :</strong> Vous effectuez les formalités de déclaration d'exportation en France.",
+                '3': "⬆️ <strong>Étape 3 - Chargement pré-acheminement :</strong> Vous chargez la marchandise sur le camion qui va l'emmener au port/aéroport.",
+                '4': "🚚 <strong>Étape 4 - Transport pré-acheminement :</strong> Le camion transporte la marchandise de Pontarlier jusqu'au port du Havre ou à l'aéroport de Paris.",
+                '5': "⬇️ <strong>Étape 5 - Déchargement pré-acheminement :</strong> La marchandise est déchargée au port/aéroport, prête pour le transport principal.",
+                '6': "⬆️ <strong>Étape 6 - Chargement principal :</strong> Vous chargez la marchandise sur le navire ou l'avion à destination des États-Unis.",
+                '7': "🚢 <strong>Étape 7 - Transport principal :</strong> La marchandise traverse l'océan Atlantique par bateau (ou par avion).",
+                '8': "🛡️ <strong>Étape 8 - Assurance :</strong> Vous souscrivez une assurance transport pour couvrir les risques pendant le voyage.",
+                '9': "⬇️ <strong>Étape 9 - Déchargement principal :</strong> La marchandise est déchargée au port de New York.",
+                '10': "⬆️ <strong>Étape 10 - Chargement post-acheminement :</strong> Vous chargez la marchandise sur le camion qui va la livrer chez le client.",
+                '11': "🚚 <strong>Étape 11 - Transport post-acheminement :</strong> Le camion transporte la marchandise du port jusqu'aux locaux de l'importateur à New York. <strong style='color:#dc3545;'>C'est ici que le RISQUE est transféré à l'acheteur (en DDP simple, pas de déchargement).</strong>",
+                '13': "📄 <strong>Étape 13 - Formalités douane import :</strong> Vous effectuez les formalités d'importation aux États-Unis.",
+                '14': "💰 <strong>Étape 14 - Droits et taxes import :</strong> Vous payez les droits de douane et taxes américains. <strong style='color:#ffc107;'>C'est ici que les FRAIS sont transférés à l'acheteur.</strong>"
+            }
+        },
+        2: {
+            title: 'Importateur EXW Shanghai',
+            role: 'IMPORTATEUR',
+            playerLocation: 'Pontarlier, France',
+            partnerLocation: 'Shanghai, Chine',
+            incoterm: 'EXW Shanghai',
+            // En EXW, l'importateur fait presque tout (étapes 2-14, l'exportateur ne fait que l'emballage)
+            steps: ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14'],
+            riskTransfer: 'Après étape 1 (dès la mise à disposition - l\'exportateur ne fait que l\'emballage)',
+            costTransfer: 'Après étape 1 (l\'acheteur paie tout dès l\'enlèvement)',
+            explanations: {
+                '2': "📋 <strong>Étape 2 - Douane Export :</strong> C'est vous (l'importateur) qui devez effectuer les formalités d'exportation en Chine !",
+                '3': "⬆️ <strong>Étape 3 - Chargement pré-acheminement :</strong> Vous organisez le chargement chez le fournisseur à Shanghai.",
+                '4': "🚚 <strong>Étape 4 - Transport pré-acheminement :</strong> Vous faites transporter la marchandise de l'usine du fournisseur jusqu'au port de Shanghai.",
+                '5': "⬇️ <strong>Étape 5 - Déchargement pré-acheminement :</strong> La marchandise est déchargée au port, prête pour le transport principal.",
+                '6': "⬆️ <strong>Étape 6 - Chargement principal :</strong> Vous chargez la marchandise sur le navire à destination de la France.",
+                '7': "🚢 <strong>Étape 7 - Transport principal :</strong> La marchandise traverse les océans par bateau jusqu'en France.",
+                '8': "🛡️ <strong>Étape 8 - Assurance :</strong> Vous souscrivez une assurance pour couvrir le transport.",
+                '9': "⬇️ <strong>Étape 9 - Déchargement principal :</strong> La marchandise est déchargée au port du Havre ou Marseille.",
+                '10': "⬆️ <strong>Étape 10 - Chargement post-acheminement :</strong> Vous chargez la marchandise sur le camion pour Pontarlier.",
+                '11': "🚚 <strong>Étape 11 - Transport post-acheminement :</strong> Le camion transporte la marchandise du port jusqu'à vos locaux à Pontarlier.",
+                '12': "⬇️ <strong>Étape 12 - Déchargement post-acheminement :</strong> La marchandise est déchargée chez vous à Pontarlier.",
+                '13': "📄 <strong>Étape 13 - Formalités douane import :</strong> Vous effectuez les formalités d'importation en France.",
+                '14': "💰 <strong>Étape 14 - Droits et taxes import :</strong> Vous payez les droits de douane et taxes français."
+            }
+        }
+    };
+    
+    // Variables d'état
+    let currentExample = 1;
+    let animationInProgress = false;
+    let animationPaused = false;
+    let animationTimeouts = [];
+    let currentStepIndex = 0;
+    let currentSteps = [];
+    let currentExampleData = null;
+    
+    // Éléments DOM
+    const examplesBtn = document.getElementById('examples-btn');
+    const examplesModal = document.getElementById('examples-modal');
+    const closeExamplesBtn = document.getElementById('close-examples');
+    const exampleSelectorBtns = document.querySelectorAll('.example-selector-btn');
+    const exampleChain = document.getElementById('example-chain');
+    const exampleExplanation = document.getElementById('example-explanation');
+    const exampleTransfers = document.getElementById('example-transfers');
+    const exampleRiskStep = document.getElementById('example-risk-step');
+    const exampleCostStep = document.getElementById('example-cost-step');
+    const startExampleBtn = document.getElementById('start-example-btn');
+    const pauseExampleBtn = document.getElementById('pause-example-btn');
+    const resetExampleBtn = document.getElementById('reset-example-btn');
+    const startGameBtn = document.getElementById('start-game-btn');
+    const progressText = document.getElementById('example-progress-text');
+    
+    // Ouvrir la modal
+    examplesBtn.addEventListener('click', function() {
+        examplesModal.style.display = 'block';
+        resetExample();
+    });
+    
+    // Fermer la modal
+    closeExamplesBtn.addEventListener('click', function() {
+        examplesModal.style.display = 'none';
+        stopAnimation();
+    });
+    
+    window.addEventListener('click', function(e) {
+        if (e.target === examplesModal) {
+            examplesModal.style.display = 'none';
+            stopAnimation();
+        }
+    });
+    
+    // Sélection d'exemple
+    exampleSelectorBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (animationInProgress && !animationPaused) return;
+            
+            const exampleNum = parseInt(this.dataset.example);
+            currentExample = exampleNum;
+            
+            // Mettre à jour les boutons actifs
+            exampleSelectorBtns.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Afficher le bon scénario
+            document.getElementById('example-1').style.display = exampleNum === 1 ? 'block' : 'none';
+            document.getElementById('example-2').style.display = exampleNum === 2 ? 'block' : 'none';
+            
+            resetExample();
+        });
+    });
+    
+    // Lancer l'exemple
+    startExampleBtn.addEventListener('click', function() {
+        if (animationInProgress && !animationPaused) return;
+        if (animationPaused) {
+            resumeAnimation();
+        } else {
+            startAnimation();
+        }
+    });
+    
+    // Pause
+    pauseExampleBtn.addEventListener('click', function() {
+        if (animationPaused) {
+            resumeAnimation();
+        } else {
+            pauseAnimation();
+        }
+    });
+    
+    // Réinitialiser
+    resetExampleBtn.addEventListener('click', function() {
+        stopAnimation();
+        resetExample();
+    });
+    
+    // Commencer le jeu
+    startGameBtn.addEventListener('click', function() {
+        examplesModal.style.display = 'none';
+        stopAnimation();
+    });
+    
+    // Fonction pour arrêter l'animation
+    function stopAnimation() {
+        animationInProgress = false;
+        animationPaused = false;
+        animationTimeouts.forEach(t => clearTimeout(t));
+        animationTimeouts = [];
+        currentStepIndex = 0;
+    }
+    
+    // Fonction pour mettre en pause
+    function pauseAnimation() {
+        animationPaused = true;
+        animationTimeouts.forEach(t => clearTimeout(t));
+        animationTimeouts = [];
+        pauseExampleBtn.textContent = '▶️ Reprendre';
+        startExampleBtn.textContent = '▶️ Reprendre';
+        startExampleBtn.disabled = false;
+        progressText.innerHTML = `<strong>⏸️ Animation en pause</strong> - Étape ${currentStepIndex} sur ${currentSteps.length}. Prenez le temps de lire l'explication.`;
+    }
+    
+    // Fonction pour reprendre l'animation
+    function resumeAnimation() {
+        animationPaused = false;
+        pauseExampleBtn.textContent = '⏸️ Pause';
+        startExampleBtn.disabled = true;
+        startExampleBtn.textContent = '⏳ Animation en cours...';
+        continueAnimation();
+    }
+    
+    // Fonction pour réinitialiser l'exemple
+    function resetExample() {
+        stopAnimation();
+        exampleChain.innerHTML = '';
+        exampleExplanation.innerHTML = '<p><strong>💡 Explication :</strong> Les étapes de la chaîne logistique vont s\'afficher progressivement pour vous montrer ce dont vous êtes responsable.</p>';
+        exampleTransfers.style.display = 'none';
+        startExampleBtn.style.display = 'inline-block';
+        startExampleBtn.disabled = false;
+        startExampleBtn.textContent = '▶️ Lancer l\'exemple';
+        pauseExampleBtn.style.display = 'none';
+        pauseExampleBtn.textContent = '⏸️ Pause';
+        resetExampleBtn.style.display = 'none';
+        progressText.textContent = 'Cliquez sur "Lancer l\'exemple" pour voir les étapes s\'afficher une par une';
+    }
+    
+    // Fonction pour lancer l'animation
+    function startAnimation() {
+        currentExampleData = examples[currentExample];
+        currentSteps = currentExampleData.steps;
+        currentStepIndex = 0;
+        
+        animationInProgress = true;
+        animationPaused = false;
+        startExampleBtn.disabled = true;
+        startExampleBtn.textContent = '⏳ Animation en cours...';
+        pauseExampleBtn.style.display = 'inline-block';
+        resetExampleBtn.style.display = 'inline-block';
+        
+        const isImporter = currentExampleData.role === 'IMPORTATEUR';
+        
+        // Créer tous les éléments d'étape (cachés)
+        exampleChain.innerHTML = '';
+        
+        // Ajouter le visuel de l'étudiant à gauche
+        const studentEndpoint = document.createElement('div');
+        studentEndpoint.className = 'example-endpoint student';
+        if (isImporter) {
+            studentEndpoint.innerHTML = `
+                <div class="endpoint-icon">🏭</div>
+                <div class="endpoint-label">Importateur<br>(Vous)</div>
+            `;
+        } else {
+            studentEndpoint.innerHTML = `
+                <div class="endpoint-icon">🏭</div>
+                <div class="endpoint-label">Exportateur<br>(Vous)</div>
+            `;
+        }
+        exampleChain.appendChild(studentEndpoint);
+        
+        // Pour l'importateur, inverser l'ordre visuel des étapes (comme dans le jeu)
+        // L'étape 1 sera à droite, la dernière étape à gauche
+        let stepsForDisplay;
+        if (isImporter) {
+            // Créer un tableau avec toutes les positions possibles (14 à 1)
+            // et n'afficher que celles qui sont dans currentSteps
+            stepsForDisplay = [...currentSteps].reverse();
+        } else {
+            stepsForDisplay = [...currentSteps];
+        }
+        
+        // Créer les éléments dans l'ordre d'affichage visuel
+        stepsForDisplay.forEach((stepNum, index) => {
+            const stepData = allSteps[stepNum];
+            const stepEl = document.createElement('div');
+            stepEl.className = 'example-step';
+            stepEl.id = `example-step-${stepNum}`;
+            stepEl.innerHTML = `
+                <div class="step-number">Étape ${stepNum}</div>
+                <div class="step-icon">${stepData.icon}</div>
+                <div class="step-label">${stepData.label}</div>
+            `;
+            exampleChain.appendChild(stepEl);
+        });
+        
+        // Ajouter le visuel du partenaire à droite
+        const partnerEndpoint = document.createElement('div');
+        partnerEndpoint.className = 'example-endpoint partner';
+        if (isImporter) {
+            partnerEndpoint.innerHTML = `
+                <div class="endpoint-icon">🏭</div>
+                <div class="endpoint-label">Exportateur</div>
+            `;
+        } else {
+            partnerEndpoint.innerHTML = `
+                <div class="endpoint-icon">🏢</div>
+                <div class="endpoint-label">Importateur</div>
+            `;
+        }
+        exampleChain.appendChild(partnerEndpoint);
+        
+        // Lancer l'animation
+        continueAnimation();
+    }
+    
+    // Fonction pour continuer l'animation étape par étape
+    function continueAnimation() {
+        if (!animationInProgress || animationPaused) return;
+        
+        if (currentStepIndex >= currentSteps.length) {
+            // Animation terminée
+            const timeout = setTimeout(() => {
+                if (!animationInProgress || animationPaused) return;
+                finishAnimation(currentExampleData);
+            }, 1500);
+            animationTimeouts.push(timeout);
+            return;
+        }
+        
+        const stepNum = currentSteps[currentStepIndex];
+        const stepEl = document.getElementById(`example-step-${stepNum}`);
+        
+        if (stepEl) {
+            stepEl.classList.add('visible', 'highlight');
+            setTimeout(() => stepEl.classList.remove('highlight'), 800);
+        }
+        
+        // Mettre à jour l'explication
+        exampleExplanation.innerHTML = `<p>${currentExampleData.explanations[stepNum]}</p>`;
+        
+        // Mettre à jour la progression
+        progressText.textContent = `Étape ${currentStepIndex + 1} sur ${currentSteps.length}`;
+        
+        currentStepIndex++;
+        
+        // Programmer la prochaine étape (2.5 secondes entre chaque étape)
+        const timeout = setTimeout(() => {
+            continueAnimation();
+        }, 2500);
+        animationTimeouts.push(timeout);
+    }
+    
+    // Fonction appelée à la fin de l'animation
+    function finishAnimation(example) {
+        animationInProgress = false;
+        animationPaused = false;
+        
+        // Afficher les transferts
+        exampleTransfers.style.display = 'flex';
+        exampleRiskStep.textContent = example.riskTransfer;
+        exampleCostStep.textContent = example.costTransfer;
+        
+        // Mettre à jour les boutons et le message
+        startExampleBtn.style.display = 'none';
+        pauseExampleBtn.style.display = 'none';
+        progressText.innerHTML = `<strong>✅ Exemple terminé !</strong> Toutes les ${example.steps.length} étapes sont affichées. Vous pouvez maintenant essayer l'autre exemple ou commencer le jeu.`;
+        
+        // Mettre à jour l'explication finale
+        let finalExplanation = `<p><strong>🎓 Résumé pour ${example.role} en ${example.incoterm} :</strong></p>`;
+        finalExplanation += `<p>En tant que <strong>${example.role}</strong>, vous êtes responsable des étapes <strong>${example.steps.join(', ')}</strong> (${example.steps.length} étapes au total).</p>`;
+        if (currentExample === 1) {
+            finalExplanation += `<p>En <strong>DDP</strong>, le vendeur (exportateur) assume <strong>toutes</strong> les responsabilités jusqu'à la livraison finale (mais pas le déchargement final en DDP simple), y compris les droits de douane à l'import. C'est l'incoterm le plus "complet" pour l'exportateur.</p>`;
+        } else {
+            finalExplanation += `<p>En <strong>EXW</strong>, le vendeur ne fait que mettre la marchandise à disposition. L'acheteur (importateur) doit tout organiser, même les formalités d'export dans le pays du vendeur ! C'est l'incoterm le plus "lourd" pour l'importateur.</p>`;
+        }
+        exampleExplanation.innerHTML = finalExplanation;
+    }
+})();
+</script>
+
+</body>
+<!-- jsPDF Library for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+// --- SYSTÈME DE SAUVEGARDE ET EXPORT ---
+(function() {
+    // Historique des parties jouées
+    let gameHistory = [];
+    
+    // Éléments DOM
+    const saveJsonBtn = document.getElementById('save-json-btn');
+    const loadJsonBtn = document.getElementById('load-json-btn');
+    const jsonFileInput = document.getElementById('json-file-input');
+    const exportPdfBtn = document.getElementById('export-pdf-btn');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const historyCount = document.getElementById('history-count');
+    
+    // Fonction pour mettre à jour l'affichage du compteur
+    function updateHistoryCount() {
+        const count = gameHistory.length;
+        historyCount.textContent = `📊 Historique : ${count} partie${count > 1 ? 's' : ''}`;
+        exportPdfBtn.disabled = count === 0;
+    }
+    
+    // Fonction pour enregistrer une partie dans l'historique
+    window.recordGameResult = function(scenario, playerAnswer, isCorrect, errors) {
+        const gameRecord = {
+            timestamp: new Date().toISOString(),
+            date: new Date().toLocaleDateString('fr-FR'),
+            time: new Date().toLocaleTimeString('fr-FR'),
+            scenario: {
+                role: scenario.role,
+                playerLocation: scenario.playerLocation,
+                partnerLocation: scenario.partnerLocation,
+                incoterm: scenario.incoterm,
+                exporterCountry: scenario.exporterCity ? scenario.exporterCity.country : 'N/A',
+                importerCountry: scenario.importerCity ? scenario.importerCity.country : 'N/A',
+                correctOrder: scenario.correctOrder,
+                riskTransferAfterStep: scenario.riskTransferAfterStep,
+                costTransferAfterStep: scenario.costTransferAfterStep
+            },
+            playerAnswer: {
+                placedSteps: playerAnswer.placedSteps,
+                riskStep: playerAnswer.riskStep,
+                costStep: playerAnswer.costStep,
+                transportChosen: playerAnswer.transportChosen
+            },
+            result: {
+                isCorrect: isCorrect,
+                errors: errors
+            }
+        };
+        
+        gameHistory.push(gameRecord);
+        updateHistoryCount();
+    };
+    
+    // Sauvegarde JSON
+    saveJsonBtn.addEventListener('click', function() {
+        const saveData = {
+            version: 'V27',
+            exportDate: new Date().toISOString(),
+            score: parseInt(document.getElementById('score-value').textContent) || 0,
+            streak: parseInt(document.getElementById('streak-value').textContent) || 0,
+            completedScenarios: window.completedScenarios || [],
+            gameHistory: gameHistory
+        };
+        
+        const blob = new Blob([JSON.stringify(saveData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `incoterms_save_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        alert('✅ Sauvegarde téléchargée avec succès !');
+    });
+    
+    // Chargement JSON
+    loadJsonBtn.addEventListener('click', function() {
+        jsonFileInput.click();
+    });
+    
+    jsonFileInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const saveData = JSON.parse(event.target.result);
+                
+                // Restaurer les données
+                if (saveData.score !== undefined) {
+                    document.getElementById('score-value').textContent = saveData.score;
+                }
+                if (saveData.streak !== undefined) {
+                    document.getElementById('streak-value').textContent = saveData.streak;
+                }
+                if (saveData.completedScenarios) {
+                    window.completedScenarios = saveData.completedScenarios;
+                }
+                if (saveData.gameHistory) {
+                    gameHistory = saveData.gameHistory;
+                    updateHistoryCount();
+                }
+                
+                alert(`✅ Sauvegarde chargée avec succès !\n\nScore: ${saveData.score || 0}\nParties dans l'historique: ${gameHistory.length}`);
+            } catch (error) {
+                alert('❌ Erreur lors du chargement du fichier. Vérifiez que c\'est un fichier de sauvegarde valide.');
+                console.error('Erreur de chargement:', error);
+            }
+        };
+        reader.readAsText(file);
+        jsonFileInput.value = ''; // Reset pour permettre de recharger le même fichier
+    });
+    
+    // Export PDF
+    exportPdfBtn.addEventListener('click', function() {
+        if (gameHistory.length === 0) {
+            alert('Aucune partie à exporter. Jouez quelques parties d\'abord !');
+            return;
+        }
+        
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+            orientation: 'landscape',
+            unit: 'mm',
+            format: 'a4'
+        });
+        
+        const pageWidth = 297;
+        const pageHeight = 210;
+        const margin = 15;
+        
+        // Mapping des étapes
+        const stepNames = {
+            '1': 'Emballage',
+            '2': 'Formalités douane export',
+            '3': 'Chargement Pré-ach.',
+            '4': 'Transport Pré-ach.',
+            '5': 'Déchargement Pré-ach.',
+            '6': 'Chargement Principal',
+            '7': 'Transport Principal',
+            '8': 'Assurance',
+            '9': 'Déchargement Principal',
+            '10': 'Chargement Post-ach.',
+            '11': 'Transport Post-ach.',
+            '12': 'Déchargement Post-ach.',
+            '13': 'Formalités douane import',
+            '14': 'Droits et taxes import'
+        };
+        
+        gameHistory.forEach((game, index) => {
+            if (index > 0) doc.addPage();
+            
+            let y = margin;
+            
+            // En-tête
+            doc.setFillColor(0, 86, 179);
+            doc.rect(0, 0, pageWidth, 25, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Jeu Incoterms - Rapport de partie', margin, 16);
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Partie ${index + 1} / ${gameHistory.length}`, pageWidth - margin - 30, 16);
+            
+            y = 35;
+            doc.setTextColor(0, 0, 0);
+            
+            // Informations de la partie
+            doc.setFontSize(9);
+            doc.setTextColor(100, 100, 100);
+            doc.text(`Date : ${game.date} à ${game.time}`, margin, y);
+            
+            y += 10;
+            
+            // Section Situation
+            doc.setFillColor(231, 243, 255);
+            doc.rect(margin, y, pageWidth - 2*margin, 35, 'F');
+            doc.setDrawColor(0, 86, 179);
+            doc.rect(margin, y, pageWidth - 2*margin, 35, 'S');
+            
+            y += 8;
+            doc.setFontSize(12);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(0, 86, 179);
+            doc.text('SITUATION', margin + 5, y);
+            
+            y += 7;
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(0, 0, 0);
+            doc.text(`Rôle : ${game.scenario.role}`, margin + 5, y);
+            doc.text(`Incoterm : ${game.scenario.incoterm}`, margin + 80, y);
+            
+            y += 6;
+            doc.text(`Votre localisation : ${game.scenario.playerLocation}`, margin + 5, y);
+            doc.text(`Partenaire : ${game.scenario.partnerLocation}`, margin + 80, y);
+            
+            y += 6;
+            const tradeType = game.scenario.exporterCountry === 'France' || game.scenario.importerCountry === 'France' ? 
+                ((['Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas', 'Autriche', 'Portugal', 'Pologne'].includes(game.scenario.exporterCountry) || 
+                  ['Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas', 'Autriche', 'Portugal', 'Pologne'].includes(game.scenario.importerCountry)) ? 'Intra-UE' : 'Extra-UE') : 'International';
+            doc.text(`Type de commerce : ${tradeType}`, margin + 5, y);
+            
+            y += 15;
+            
+            // Section Réponse attendue
+            doc.setFillColor(212, 237, 218);
+            doc.rect(margin, y, (pageWidth - 2*margin - 5) / 2, 50, 'F');
+            doc.setDrawColor(40, 167, 69);
+            doc.rect(margin, y, (pageWidth - 2*margin - 5) / 2, 50, 'S');
+            
+            const leftBoxX = margin;
+            const rightBoxX = margin + (pageWidth - 2*margin - 5) / 2 + 5;
+            const boxWidth = (pageWidth - 2*margin - 5) / 2;
+            
+            let leftY = y + 8;
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(21, 87, 36);
+            doc.text('RÉPONSE ATTENDUE', leftBoxX + 5, leftY);
+            
+            leftY += 7;
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(0, 0, 0);
+            
+            const correctStepsStr = game.scenario.correctOrder.map(s => stepNames[s] || `Étape ${s}`).join(', ');
+            const correctLines = doc.splitTextToSize(`Étapes : ${correctStepsStr}`, boxWidth - 10);
+            doc.text(correctLines, leftBoxX + 5, leftY);
+            leftY += correctLines.length * 4 + 4;
+            
+            doc.text(`Transfert de risque : après étape ${game.scenario.riskTransferAfterStep}`, leftBoxX + 5, leftY);
+            leftY += 5;
+            doc.text(`Transfert de frais : après étape ${game.scenario.costTransferAfterStep}`, leftBoxX + 5, leftY);
+            
+            // Section Votre réponse
+            const resultColor = game.result.isCorrect ? [212, 237, 218] : [248, 215, 218];
+            const borderColor = game.result.isCorrect ? [40, 167, 69] : [220, 53, 69];
+            
+            doc.setFillColor(...resultColor);
+            doc.rect(rightBoxX, y, boxWidth, 50, 'F');
+            doc.setDrawColor(...borderColor);
+            doc.rect(rightBoxX, y, boxWidth, 50, 'S');
+            
+            let rightY = y + 8;
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(...(game.result.isCorrect ? [21, 87, 36] : [114, 28, 36]));
+            doc.text(`VOTRE RÉPONSE ${game.result.isCorrect ? '✓ CORRECT' : '✗ INCORRECT'}`, rightBoxX + 5, rightY);
+            
+            rightY += 7;
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(0, 0, 0);
+            
+            const playerStepsStr = game.playerAnswer.placedSteps.map(s => stepNames[s] || `Étape ${s}`).join(', ') || 'Aucune';
+            const playerLines = doc.splitTextToSize(`Étapes : ${playerStepsStr}`, boxWidth - 10);
+            doc.text(playerLines, rightBoxX + 5, rightY);
+            rightY += playerLines.length * 4 + 4;
+            
+            doc.text(`Transfert de risque : après étape ${game.playerAnswer.riskStep}`, rightBoxX + 5, rightY);
+            rightY += 5;
+            doc.text(`Transfert de frais : après étape ${game.playerAnswer.costStep}`, rightBoxX + 5, rightY);
+            
+            y += 55;
+            
+            // Section Erreurs (si applicable)
+            if (!game.result.isCorrect && game.result.errors && game.result.errors.length > 0) {
+                doc.setFillColor(255, 243, 205);
+                doc.rect(margin, y, pageWidth - 2*margin, 8 + game.result.errors.length * 5, 'F');
+                doc.setDrawColor(255, 193, 7);
+                doc.rect(margin, y, pageWidth - 2*margin, 8 + game.result.errors.length * 5, 'S');
+                
+                y += 6;
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(133, 100, 4);
+                doc.text('ERREURS IDENTIFIÉES :', margin + 5, y);
+                
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'normal');
+                game.result.errors.forEach((error, i) => {
+                    y += 5;
+                    const errorText = `• ${error}`;
+                    const errorLines = doc.splitTextToSize(errorText, pageWidth - 2*margin - 10);
+                    doc.text(errorLines, margin + 5, y);
+                });
+            }
+            
+            // Pied de page
+            doc.setFontSize(8);
+            doc.setTextColor(150, 150, 150);
+            doc.text('© Christian S. / 2026 - Jeu Incoterms', margin, pageHeight - 8);
+            doc.text(`Page ${index + 1} / ${gameHistory.length}`, pageWidth - margin - 25, pageHeight - 8);
+        });
+        
+        // Télécharger le PDF
+        doc.save(`incoterms_rapport_${new Date().toISOString().slice(0,10)}.pdf`);
+        alert(`✅ PDF exporté avec succès !\n${gameHistory.length} partie(s) exportée(s).`);
+    });
+    
+    // Effacer l'historique
+    clearHistoryBtn.addEventListener('click', function() {
+        if (gameHistory.length === 0) {
+            alert('L\'historique est déjà vide.');
+            return;
+        }
+        
+        if (confirm(`Êtes-vous sûr de vouloir effacer l'historique de ${gameHistory.length} partie(s) ?\nCette action est irréversible.`)) {
+            gameHistory = [];
+            updateHistoryCount();
+            alert('✅ Historique effacé.');
+        }
+    });
+    
+    // Initialisation
+    updateHistoryCount();
+    
+    // Exposer les fonctions nécessaires
+    window.gameHistory = gameHistory;
+})();
+</script>
+<footer style="text-align: center; padding: 20px; margin-top: 30px; color: #666; font-size: 0.9em;">
+    © Christian S. / 2026 - Tous droits réservés
+</footer>
+</html>
