@@ -3245,6 +3245,13 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
+        // Demander le nom et prénom de l'étudiant
+        const studentName = prompt('Veuillez entrer votre nom et prénom :');
+        if (studentName === null || studentName.trim() === '') {
+            alert('Export annulé. Le nom et prénom sont requis pour générer le rapport.');
+            return;
+        }
+        
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({
             orientation: 'landscape',
@@ -3285,7 +3292,9 @@ document.addEventListener('DOMContentLoaded', () => {
             doc.setTextColor(255, 255, 255);
             doc.setFontSize(16);
             doc.setFont('helvetica', 'bold');
-            doc.text('Jeu Incoterms - Rapport de partie', margin, 16);
+            doc.text('Jeu Incoterms - Rapport de partie', margin, 12);
+            doc.setFontSize(11);
+            doc.text(`Étudiant : ${studentName.trim()}`, margin, 21);
             doc.setFontSize(10);
             doc.setFont('helvetica', 'normal');
             doc.text(`Partie ${index + 1} / ${gameHistory.length}`, pageWidth - margin - 30, 16);
@@ -3423,7 +3432,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         
         // Télécharger le PDF
-        doc.save(`incoterms_rapport_${new Date().toISOString().slice(0,10)}.pdf`);
+        // Nom du fichier avec nom de l'étudiant
+        const safeStudentName = studentName.trim().replace(/[^a-zA-Z0-9àâäéèêëïîôùûüç\s-]/g, '').replace(/\s+/g, '_');
+        doc.save(`incoterms_rapport_${safeStudentName}_${new Date().toISOString().slice(0,10)}.pdf`);
         alert(`✅ PDF exporté avec succès !\n${gameHistory.length} partie(s) exportée(s).`);
     });
     
