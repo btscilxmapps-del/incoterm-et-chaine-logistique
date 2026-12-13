@@ -3,38 +3,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jeu interactif de révision sur les incoterms</title>
+    <title>Maîtrisez les Incoterms 2020 - Jeu Interactif</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <style>
-        /* --- STYLE GÉNÉRAL --- */
+        /* --- STYLE GÉNÉRAL - THÈME COMMERCE INTERNATIONAL --- */
+        :root {
+            --primary-dark: #0d2137;
+            --primary-medium: #1a3a5c;
+            --gold: #c9a227;
+            --gold-light: #f4d03f;
+            --green-export: #2ecc71;
+            --green-dark: #27ae60;
+            --blue-import: #3498db;
+            --blue-dark: #2980b9;
+            --orange-transport: #f39c12;
+            --red-risk: #e74c3c;
+            --text-light: rgba(255,255,255,0.9);
+            --text-muted: rgba(255,255,255,0.6);
+        }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f0f2f5;
-            color: #333;
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-medium) 100%);
+            color: var(--text-light);
             display: flex;
             flex-direction: column;
             align-items: center;
             padding: 20px;
+            min-height: 100vh;
         }
+
         h1 {
-            color: #0056b3;
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2em;
             text-align: center;
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, #fff 0%, var(--gold) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
+
+        .header-subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9em;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+
         #game-container {
             width: 100%;
             max-width: 1600px;
-            background-color: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            padding: 20px;
-            margin-top: 20px;
+            background: linear-gradient(135deg, rgba(26, 58, 92, 0.95) 0%, rgba(13, 33, 55, 0.95) 100%);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            padding: 25px;
+            margin-top: 10px;
             overflow-x: auto;
             transition: opacity 0.3s, pointer-events 0.3s;
+            border: 1px solid rgba(201, 162, 39, 0.2);
+            position: relative;
         }
+
+        #game-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--gold), var(--gold-light), var(--gold));
+            border-radius: 16px 16px 0 0;
+        }
+
         #game-container.disabled {
             opacity: 0.6;
             pointer-events: none;
         }
-        
+
         /* Désactivation uniquement de la zone de jeu lors de la correction */
         .game-area-disabled {
             opacity: 0.7;
@@ -47,9 +95,10 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
-            padding: 15px;
-            background-color: #f8f9fa;
-            border-radius: 8px;
+            padding: 15px 20px;
+            background: linear-gradient(135deg, rgba(201, 162, 39, 0.1) 0%, rgba(201, 162, 39, 0.05) 100%);
+            border: 1px solid rgba(201, 162, 39, 0.2);
+            border-radius: 12px;
             flex-wrap: wrap;
         }
         #score-container {
@@ -61,18 +110,21 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 10px 15px;
-            background-color: #e9ecef;
-            border-radius: 8px;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, rgba(13, 33, 55, 0.8) 0%, rgba(26, 58, 92, 0.8) 100%);
+            border: 1px solid rgba(201, 162, 39, 0.3);
+            border-radius: 10px;
         }
         .score-label {
-            font-size: 0.8em;
-            color: #6c757d;
+            font-size: 0.75em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
         .score-value {
-            font-size: 1.5em;
-            font-weight: bold;
-            color: #0056b3;
+            font-size: 1.6em;
+            font-weight: 700;
+            color: var(--gold-light);
         }
         #progress-container {
             flex-grow: 1;
@@ -80,109 +132,146 @@
             margin: 0 20px;
         }
         #progress-bar {
-            height: 20px;
-            background-color: #e9ecef;
-            border-radius: 10px;
+            height: 12px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
             overflow: hidden;
             margin-top: 5px;
+            border: 1px solid rgba(255,255,255,0.1);
         }
         #progress-fill {
             height: 100%;
-            background-color: #28a745;
+            background: linear-gradient(90deg, var(--green-export), var(--green-dark));
             width: 0%;
             transition: width 0.5s ease;
+            box-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
         }
 
         /* --- SECTION SCÉNARIO --- */
         #scenario {
-            background-color: #e7f3ff;
-            border-left: 5px solid #0056b3;
-            padding: 15px;
+            background: linear-gradient(135deg, rgba(26, 58, 92, 0.8) 0%, rgba(13, 33, 55, 0.8) 100%);
+            border-left: 4px solid var(--gold);
+            padding: 20px 25px;
             margin-bottom: 20px;
-            border-radius: 5px;
+            border-radius: 12px;
+            position: relative;
         }
         #scenario h2 {
             margin-top: 0;
-            color: #0056b3;
+            color: var(--gold-light);
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3em;
+        }
+        #scenario p {
+            color: var(--text-light);
+            line-height: 1.6;
+        }
+        #scenario strong {
+            color: var(--gold-light);
         }
 
         /* --- ZONE DES ÉLÉMENTS À GLISSER (TOOLBOX) --- */
         #toolbox {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
-            padding: 15px;
-            background-color: #f9f9f9;
-            border: 2px dashed #ccc;
-            border-radius: 8px;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px;
+            background: rgba(0,0,0,0.2);
+            border: 2px dashed rgba(255,255,255,0.15);
+            border-radius: 12px;
             margin-bottom: 20px;
             min-height: 80px;
         }
         .draggable-item {
-            background-color: #fff;
-            border: 2px solid #007bff;
-            border-radius: 8px;
-            padding: 5px 8px;
+            background: linear-gradient(135deg, #1e4a6d 0%, #153550 100%);
+            border: 2px solid var(--blue-import);
+            border-radius: 10px;
+            padding: 8px 10px;
             cursor: grab;
             text-align: center;
             font-size: 1.1em;
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: all 0.3s ease;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             width: 80px;
             user-select: none;
+            color: var(--text-light);
         }
         .draggable-item .icon { font-size: 1.5em; }
-        .draggable-item .label { font-size: 0.7em; margin-top: 2px; }
-        .draggable-item:hover { transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .draggable-item .label { font-size: 0.65em; margin-top: 3px; color: rgba(255,255,255,0.8); }
+        .draggable-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4);
+            border-color: var(--gold);
+        }
         .draggable-item.dragging { opacity: 0.5; cursor: grabbing; }
 
         /* --- PLATEAU DE JEU (CHAÎNE LOGISTIQUE) --- */
         #logistics-chain-wrapper {
             position: relative;
-            padding: 10px 0;
+            padding: 15px 0;
             margin-bottom: 20px;
+            background: linear-gradient(180deg, rgba(15, 39, 68, 0.5) 0%, rgba(22, 45, 74, 0.5) 100%);
+            border-radius: 16px;
+            padding: 25px;
         }
         #logistics-chain {
             position: relative;
-            display: flex;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: repeat(16, 80px);
+            justify-content: center;
             align-items: center;
             padding: 20px 0;
             margin: 20px 0;
-            border-top: 3px solid #333;
-            border-bottom: 3px solid #333;
-            min-width: 1400px;
+            border-top: 3px solid rgba(255,255,255,0.2);
+            border-bottom: 3px solid rgba(255,255,255,0.2);
         }
-        .chain-point { 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            width: 70px; 
-            text-align: center; 
-        }
-        .chain-point .icon { font-size: 2em; margin-bottom: 5px; }
-        .chain-point .label { font-size: 0.8em; color: #666; }
-        .drop-zone {
-            min-height: 60px; 
-            width: 70px;
-            border: 2px dashed transparent; 
-            border-radius: 8px; 
-            margin: 5px;
-            display: flex; 
-            justify-content: center; 
+        .chain-point {
+            display: flex;
+            flex-direction: column;
             align-items: center;
-            transition: background-color 0.3s, border-color 0.3s;
+            width: 80px;
+            text-align: center;
+            z-index: 2;
         }
-        .drop-zone.drag-over { 
-            background-color: #e7f3ff; 
-            border-color: #007bff; 
+        .chain-point .icon {
+            font-size: 2em;
+            margin-bottom: 5px;
+            width: 55px;
+            height: 55px;
+            background: linear-gradient(135deg, var(--primary-medium) 0%, var(--primary-dark) 100%);
+            border: 2px solid rgba(201, 162, 39, 0.4);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        .chain-point .drop-zone .draggable-item { 
-            cursor: default; 
-            transform: scale(0.9); 
+        .chain-point .label { font-size: 0.75em; color: var(--text-muted); margin-top: 5px; }
+        .drop-zone {
+            min-height: 60px;
+            width: 70px;
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 10px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+            background: rgba(0,0,0,0.1);
+        }
+        .drop-zone.drag-over {
+            background-color: rgba(52, 152, 219, 0.2);
+            border-color: var(--blue-import);
+            box-shadow: 0 0 15px rgba(52, 152, 219, 0.3);
+        }
+        .drop-zone .draggable-item {
+            cursor: default;
+            transform: scale(0.85);
+            border-color: var(--gold);
+            box-shadow: 0 4px 15px rgba(201, 162, 39, 0.3);
         }
 
         /* --- ZONES GÉOGRAPHIQUES --- */
@@ -202,10 +291,12 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-weight: bold;
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 1.2em;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
             transition: width 0.1s, left 0.1s;
         }
         
@@ -225,26 +316,44 @@
             background-color: rgba(0, 0, 0, 0.3);
         }
 
-        /* --- NUMÉROTATION DES ÉTAPES --- */
-        #step-numbers-container {
-            position: absolute;
-            bottom: -30px;
-            left: 0;
-            width: 100%;
-            height: 25px;
-            pointer-events: none;
-            z-index: 5;
+        /* --- LABELS DES ÉTAPES (ronds jaunes avec nom) --- */
+        #step-labels-container {
+            display: grid;
+            grid-template-columns: 80px repeat(14, 80px) 80px;
+            justify-content: center;
+            margin-top: 10px;
+            padding: 0 20px;
         }
-        .step-number {
-            position: absolute;
-            width: 70px;
+        .step-label-spacer {
+            width: 80px;
+        }
+        .step-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 80px;
             text-align: center;
-            font-weight: bold;
-            font-size: 0.9em;
-            color: #0056b3;
-            background-color: rgba(255, 255, 255, 0.9);
-            border-radius: 4px;
-            padding: 2px 4px;
+        }
+        .step-label .step-num {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #f1c40f 0%, #f39c12 100%);
+            color: #1a365d;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.85em;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 4px;
+        }
+        .step-label .step-name {
+            font-size: 0.65em;
+            color: var(--text-secondary);
+            line-height: 1.2;
+            max-width: 70px;
+            word-wrap: break-word;
         }
 
         /* --- CURSEURS DE TRANSFERT (nouveaux design compact) --- */
@@ -344,64 +453,105 @@
         }
 
         /* --- BOUTONS ET FEEDBACK --- */
-        #action-area { 
-            text-align: center; 
-            margin-top: 40px; 
+        #action-area {
+            text-align: center;
+            margin-top: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
         }
         .action-btn {
-            color: white; 
-            border: none; 
-            padding: 12px 25px; 
-            font-size: 1em;
-            border-radius: 8px; 
-            cursor: pointer; 
-            transition: background-color 0.3s; 
-            margin: 0 10px;
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 0.95em;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
         }
-        #validate-btn { background-color: #28a745; }
-        #validate-btn:hover { background-color: #218838; }
-        #new-game-btn { background-color: #17a2b8; }
-        #new-game-btn:hover { background-color: #138496; }
-        #correction-btn { background-color: #6c757d; display: none; }
-        #correction-btn:hover { background-color: #5a6268; }
-        #hint-btn { background-color: #ffc107; }
-        #hint-btn:hover { background-color: #e0a800; }
-        #tutorial-btn { background-color: #6f42c1; }
-        #tutorial-btn:hover { background-color: #5a32a3; }
-        #examples-btn { background-color: #fd7e14; }
-        #examples-btn:hover { background-color: #e86c00; }
-        
+        .action-btn:hover {
+            transform: translateY(-2px);
+        }
+        #validate-btn {
+            background: linear-gradient(135deg, var(--green-export) 0%, var(--green-dark) 100%);
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+        }
+        #validate-btn:hover {
+            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4);
+        }
+        #new-game-btn {
+            background: linear-gradient(135deg, var(--gold) 0%, #a07d1c 100%);
+            color: var(--primary-dark);
+            box-shadow: 0 4px 15px rgba(201, 162, 39, 0.3);
+        }
+        #new-game-btn:hover {
+            box-shadow: 0 6px 20px rgba(201, 162, 39, 0.4);
+        }
+        #correction-btn {
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+            display: none;
+        }
+        #correction-btn:hover {
+            box-shadow: 0 4px 15px rgba(108, 117, 125, 0.3);
+        }
+        #hint-btn {
+            background: linear-gradient(135deg, var(--orange-transport) 0%, #d68910 100%);
+            color: var(--primary-dark);
+        }
+        #hint-btn:hover {
+            box-shadow: 0 4px 15px rgba(243, 156, 18, 0.3);
+        }
+        #tutorial-btn {
+            background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%);
+        }
+        #tutorial-btn:hover {
+            box-shadow: 0 4px 15px rgba(111, 66, 193, 0.3);
+        }
+        #examples-btn {
+            background: linear-gradient(135deg, var(--blue-import) 0%, var(--blue-dark) 100%);
+        }
+        #examples-btn:hover {
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
         #feedback {
-            margin-top: 20px; 
-            padding: 15px; 
-            border-radius: 8px;
-            font-weight: bold; 
-            display: none; 
+            margin-top: 20px;
+            padding: 18px 25px;
+            border-radius: 12px;
+            font-weight: 500;
+            display: none;
             text-align: left;
+            width: 100%;
+            max-width: 800px;
         }
-        #feedback.success { 
-            background-color: #d4edda; 
-            color: #155724; 
-            border: 1px solid #c3e6cb; 
-            display: block; 
+        #feedback.success {
+            background: linear-gradient(135deg, rgba(46, 204, 113, 0.2) 0%, rgba(39, 174, 96, 0.2) 100%);
+            color: #2ecc71;
+            border: 1px solid rgba(46, 204, 113, 0.4);
+            display: block;
         }
-        #feedback.error { 
-            background-color: #f8d7da; 
-            color: #721c24; 
-            border: 1px solid #f5c6cb; 
-            display: block; 
+        #feedback.error {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.2) 0%, rgba(192, 57, 43, 0.2) 100%);
+            color: #e74c3c;
+            border: 1px solid rgba(231, 76, 60, 0.4);
+            display: block;
         }
-        #feedback.hint { 
-            background-color: #fff3cd; 
-            color: #856404; 
-            border: 1px solid #ffeeba; 
-            display: block; 
+        #feedback.hint {
+            background: linear-gradient(135deg, rgba(243, 156, 18, 0.2) 0%, rgba(214, 137, 16, 0.2) 100%);
+            color: var(--orange-transport);
+            border: 1px solid rgba(243, 156, 18, 0.4);
+            display: block;
         }
-        #feedback.correction { 
-            background-color: #d1ecf1; 
-            color: #0c5460; 
-            border: 1px solid #bee5eb; 
-            display: block; 
+        #feedback.correction {
+            background: linear-gradient(135deg, rgba(52, 152, 219, 0.2) 0%, rgba(41, 128, 185, 0.2) 100%);
+            color: var(--blue-import);
+            border: 1px solid rgba(52, 152, 219, 0.4);
+            display: block;
         }
 
         /* --- Fenêtre modale pour les tutoriels --- */
@@ -413,16 +563,19 @@
             top: 0;
             width: 100%;
             height: 100%;
-            background-color: rgba(0,0,0,0.5);
+            background-color: rgba(0,0,0,0.7);
             overflow: auto;
         }
         .modal-content {
-            background-color: white;
-            margin: 10% auto;
-            padding: 20px;
-            border-radius: 12px;
-            width: 80%;
-            max-width: 800px;
+            background: linear-gradient(135deg, var(--primary-medium) 0%, var(--primary-dark) 100%);
+            color: var(--text-light);
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 16px;
+            width: 85%;
+            max-width: 900px;
+            border: 1px solid rgba(201, 162, 39, 0.3);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
             box-shadow: 0 4px 20px rgba(0,0,0,0.3);
             animation: modalopen 0.4s;
         }
@@ -431,14 +584,15 @@
             to {opacity: 1; transform: translateY(0);}
         }
         .close-modal {
-            color: #aaa;
+            color: rgba(255, 255, 255, 0.7);
             float: right;
             font-size: 28px;
             font-weight: bold;
             cursor: pointer;
+            transition: color 0.2s ease;
         }
         .close-modal:hover, .close-modal:focus {
-            color: black;
+            color: var(--gold-light);
         }
         .tutorial-step {
             display: none;
@@ -452,19 +606,24 @@
             margin-top: 20px;
         }
         .tutorial-btn {
-            padding: 8px 15px;
+            padding: 10px 20px;
             border: none;
-            border-radius: 5px;
+            border-radius: 8px;
             cursor: pointer;
-            background-color: #0056b3;
-            color: white;
+            background: linear-gradient(135deg, var(--gold) 0%, #d4af37 100%);
+            color: var(--primary-dark);
+            font-weight: 600;
+            transition: all 0.3s ease;
         }
         .tutorial-btn:hover {
-            background-color: #004494;
+            background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 100%);
+            transform: translateY(-2px);
         }
         .tutorial-btn:disabled {
-            background-color: #cccccc;
+            background: rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.5);
             cursor: not-allowed;
+            transform: none;
         }
 
         /* --- Animations --- */
@@ -565,23 +724,36 @@
             background-color: #fd7e14;
             color: white;
         }
-        .example-scenario {
-            background-color: #fff3e6;
-            border-left: 5px solid #fd7e14;
-            padding: 15px;
-            margin-bottom: 20px;
-            border-radius: 5px;
+        #examples-modal .example-scenario {
+            background-color: #1a365d !important;
+            border-left: 5px solid #f39c12 !important;
+            padding: 15px !important;
+            margin-bottom: 20px !important;
+            border-radius: 8px !important;
+            color: #e8f4f8 !important;
         }
-        .example-scenario h3 {
-            margin-top: 0;
-            color: #fd7e14;
+        #examples-modal .example-scenario h3 {
+            margin-top: 0 !important;
+            color: #f5d78e !important;
+        }
+        #examples-modal .example-scenario p {
+            color: #e8f4f8 !important;
+            margin: 8px 0 !important;
+        }
+        #examples-modal .example-scenario strong {
+            color: #f5d78e !important;
+        }
+        #examples-modal .example-scenario em {
+            color: #a3c9ff !important;
+            font-style: normal !important;
         }
         #example-chain-container {
-            background-color: #f8f9fa;
+            background-color: rgba(26, 54, 93, 0.6) !important;
             border-radius: 10px;
             padding: 20px;
             margin: 20px 0;
             overflow-x: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
         #example-chain {
             display: flex;
@@ -607,15 +779,15 @@
         }
         .example-endpoint .endpoint-label {
             font-size: 0.7em;
-            color: #333;
+            color: #e8f4f8;
             font-weight: bold;
             line-height: 1.2;
         }
         .example-endpoint.student {
-            color: #0056b3;
+            color: #64b4ff;
         }
         .example-endpoint.partner {
-            color: #6c757d;
+            color: #a0aec0;
         }
         .example-step {
             display: flex;
@@ -666,15 +838,37 @@
             line-height: 1.2;
         }
         #example-explanation {
-            background-color: #e7f3ff;
-            border-left: 5px solid #0056b3;
+            background-color: rgba(100, 180, 255, 0.15);
+            border-left: 5px solid #64b4ff;
             padding: 15px;
             margin: 20px 0;
             border-radius: 5px;
             min-height: 60px;
+            color: var(--text-light);
         }
         #example-explanation p {
             margin: 0;
+            color: var(--text-light);
+        }
+        /* Boîtes d'info pour les modales (fond sombre) */
+        .modal-info-box {
+            margin-top: 15px;
+            padding: 12px;
+            background-color: rgba(100, 180, 255, 0.15);
+            border-left: 4px solid #64b4ff;
+            border-radius: 4px;
+            color: var(--text-light);
+        }
+        .modal-warning-box {
+            margin-top: 15px;
+            padding: 12px;
+            background-color: rgba(243, 156, 18, 0.2);
+            border-left: 4px solid var(--gold);
+            border-radius: 4px;
+            color: var(--text-light);
+        }
+        .modal-warning-box strong, .modal-info-box strong {
+            color: var(--gold-light);
         }
         .example-transfer-info {
             display: flex;
@@ -756,6 +950,43 @@
         }
 
         /* --- Responsive Design --- */
+
+        /* Écrans moyens (tablettes, petits portables 1024-1280px) */
+        @media (max-width: 1280px) {
+            #game-container {
+                padding: 15px;
+            }
+            #scenario-text {
+                font-size: 0.9em;
+            }
+            .modal-content {
+                max-width: 95%;
+                padding: 20px;
+            }
+        }
+
+        /* Écrans plus petits (768-1024px) */
+        @media (max-width: 1024px) {
+            #game-header {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            #scenario-text {
+                font-size: 0.85em;
+                padding: 12px;
+            }
+            #toolbox-container {
+                padding: 10px;
+            }
+            .draggable-item {
+                width: 72px;
+            }
+            .draggable-item .label {
+                font-size: 0.65em;
+            }
+        }
+
+        /* Petits écrans (mobiles) */
         @media (max-width: 768px) {
             #game-header {
                 flex-direction: column;
@@ -802,41 +1033,43 @@
         <div class="draggable-item" draggable="true" data-step="14"><span class="icon">💰</span><span class="label">Droits et taxes import</span></div>
     </div>
 
-    <h1>Jeu interactif de révision sur les incoterms</h1>
-    
+    <h1>🌐 Maîtrisez les Incoterms 2020</h1>
+    <div class="header-subtitle">Jeu Interactif • Commerce International • BTS CI</div>
+
     <div id="game-container">
         <div id="game-header">
             <div id="score-container">
                 <div class="score-item">
-                    <span class="score-label">Score</span>
+                    <span class="score-label">🏆 Score</span>
                     <span class="score-value" id="score-value">0</span>
                 </div>
                 <div class="score-item">
-                    <span class="score-label">Série</span>
+                    <span class="score-label">🔥 Série</span>
                     <span class="score-value" id="streak-value">0</span>
                 </div>
             </div>
-            
+
             <div id="progress-container">
-                <div class="score-label">Progression: <span id="progress-text">0/??</span></div>
+                <div class="score-label">📊 Progression: <span id="progress-text">0/??</span></div>
                 <div id="progress-bar">
                     <div id="progress-fill"></div>
                 </div>
             </div>
         </div>
-        
+
         <div id="scenario">
-            <h2>Votre Situation</h2>
+            <h2>📋 Votre Situation</h2>
             <p id="scenario-text">Chargement...</p>
         </div>
         
-        <h3>Étapes logistiques dont vous êtes responsable</h3>
+        <h3 style="color: var(--text-muted); font-size: 0.85em; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 15px;">📦 Étapes logistiques dont vous êtes responsable</h3>
         
         <div id="game-play-area">
             <div id="toolbox"></div>
             
             <div id="logistics-chain-wrapper">
                 <div id="logistics-chain"></div>
+                <div id="step-labels-container"></div>
 
                 <div id="transfer-cursors-container-v24">
                     <div id="risk-cursor-v24" class="transfer-cursor-v24" style="left:0%;">
@@ -894,81 +1127,31 @@
                 <h3>Étape 1 : Votre rôle</h3>
                 <p>Dans ce jeu, vous êtes toujours basé à <strong>Pontarlier, France</strong>. Vous jouez soit le rôle de l'<strong>exportateur</strong>, soit celui de l'<strong>importateur</strong>.</p>
                 <p>Votre mission est de reconstituer <strong>uniquement la partie de la chaîne logistique qui vous incombe</strong>, en fonction de l'Incoterm et de votre rôle.</p>
-                <p><strong>Important :</strong> Le schéma s'adapte à votre rôle. En tant qu'importateur, il est inversé : la marchandise "arrive" vers vous depuis la gauche.</p>
-                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
+                <p><strong>Important :</strong> Le schéma s'adapte à votre rôle. En tant qu'importateur, le schéma est inversé : la marchandise arrive vers vous depuis la droite (de l'étranger vers la France).</p>
+                <div class="modal-info-box">
                     <p style="margin: 0 0 8px 0;"><strong>🎯 Défi pédagogique :</strong></p>
-                    <p style="margin: 0 0 8px 0;">TOUTES les étapes logistiques (1 à 14) et TOUS les modes de transport sont toujours proposés dans la boîte à outils, même ceux que vous ne devez pas utiliser ! Cela développe votre esprit d'analyse et votre compréhension des incoterms. À vous de sélectionner uniquement les bonnes étapes.</p>
-                    <p style="margin: 0; font-size: 0.95em;"><strong>🇪🇺 Note :</strong> L'étape 14 "Droits et taxes import" n'existe que pour le commerce extra-européen. Pour un DDP intra-UE, ne l'utilisez pas !</p>
+                    <p style="margin: 0;">TOUTES les étapes logistiques (1 à 14) et TOUS les modes de transport sont toujours proposés dans la boîte à outils, même ceux que vous ne devez pas utiliser ! Cela développe votre esprit d'analyse et votre compréhension des incoterms. À vous de sélectionner uniquement les bonnes étapes.</p>
                 </div>
             </div>
             
             <div class="tutorial-step" id="tutorial-step-2">
                 <h3>Étape 2 : Comment jouer ?</h3>
                 <p><strong>1. Analysez le scénario :</strong> Lisez attentivement votre rôle, la localisation de votre partenaire et l'incoterm.</p>
-                <p><strong>2. Placez vos étapes :</strong> Faites glisser les étapes depuis la boîte à outils vers la chaîne logistique. <span style="background-color: #fff3cd; padding: 2px 4px; border-radius: 3px;">⚠️ Attention : Toutes les étapes sont proposées, même celles que vous ne devez PAS utiliser !</span> Ne placez QUE les étapes dont vous êtes responsable selon l'incoterm.</p>
+                <p><strong>2. Placez vos étapes :</strong> Faites glisser les étapes depuis la boîte à outils vers la chaîne logistique. <span style="background-color: rgba(243, 156, 18, 0.3); padding: 2px 6px; border-radius: 3px; color: var(--gold-light);">⚠️ Attention : Toutes les étapes sont proposées, même celles que vous ne devez PAS utiliser !</span> Ne placez QUE les étapes dont vous êtes responsable selon l'incoterm.</p>
                 <p><strong>3. Choisissez le bon transport :</strong> 7 options de transport sont proposées :</p>
                 <ul style="margin: 5px 0 5px 20px; padding: 0;">
                     <li>🚚 Camion (routier) - 🚢 Bateau (maritime) - ✈️ Avion (aérien)</li>
                     <li>🚢✈️ Bateau/Avion - 🚢🚚 Bateau/Camion - ✈️🚚 Avion/Camion - 🚢✈️🚚 Tous modes</li>
                 </ul>
-                <p style="margin-left: 20px; font-size: 0.95em;"><strong>Réfléchissez à la géographie :</strong> France → USA = bateau ou avion uniquement. France → Allemagne = tous les modes possibles. <strong>Incoterms maritimes</strong> (FAS, FOB, CFR, CIF) = bateau obligatoire.</p>
+                <p style="margin-left: 20px; font-size: 0.95em;"><strong>Réfléchissez à la géographie et au contexte proposé.</strong></p>
                 <p><strong>4. Positionnez les curseurs :</strong> Faites-les glisser pour indiquer où se font les transferts de risque et de frais. Les curseurs peuvent se chevaucher si les transferts se font au même moment.</p>
                 <p><strong>5. Validez :</strong> Cliquez pour vérifier votre réponse.</p>
-                <p><strong>6. Corrigez :</strong> Pour retirer une étape, faites-la glisser de la chaîne vers la boîte à outils.</p>
-            </div>
-            
-            <div class="tutorial-step" id="tutorial-step-3">
-                <h3>Étape 3 : Exemples et pièges à éviter</h3>
-                <p><strong>Exemple 1 - EXPORTATEUR FOB Le Havre → New York :</strong> Vous êtes responsable jusqu'au chargement sur le navire (étape 6). ⚠️ FOB est maritime : vous devez choisir 🚢 Bateau (ou 🚢✈️, 🚢🚚, 🚢✈️🚚 qui incluent le bateau).</p>
-                <p><strong>Exemple 2 - EXPORTATEUR CPT Berlin → Pontarlier :</strong> Transport intra-européen. ✅ Vous pouvez choisir 🚚 Camion, ✈️ Avion, ✈️🚚 Avion/Camion ou 🚢✈️🚚 Tous modes.</p>
-                <p><strong>Exemple 3 - EXPORTATEUR CIP Shanghai → Pontarlier :</strong> Transport intercontinental. ✅ Vous pouvez choisir 🚢 Bateau, ✈️ Avion ou 🚢✈️ Bateau/Avion. ❌ Le camion seul n'est pas possible (océan entre les deux).</p>
-                <p><strong>Exemple 4 - EXPORTATEUR DDP Berlin (Allemagne) → Pontarlier (France) :</strong> Commerce <strong>intra-européen</strong> ! ✅ Placez l'étape 13 (formalités douane). ❌ Ne placez PAS l'étape 14 (pas de droits de douane dans l'UE).</p>
-                <p><strong>Exemple 5 - EXPORTATEUR DDP Tokyo (Japon) → Pontarlier (France) :</strong> Commerce <strong>extra-européen</strong> ! ✅ Placez les étapes 13 ET 14 (droits de douane applicables).</p>
-                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
-                    <p style="margin: 0 0 8px 0;"><strong>🇪🇺 Spécificité Union Européenne :</strong></p>
-                    <p style="margin: 0;">Dans l'Union Européenne, il n'y a <strong>pas de droits de douane</strong> entre pays membres (marché unique). Pour un <strong>DDP intra-européen</strong>, l'étape 14 "Droits et taxes import" ne doit PAS être utilisée. Seule l'étape 13 "Formalités douane import" est nécessaire.</p>
-                </div>
-                <div style="margin-top: 15px; padding: 12px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
-                    <p style="margin: 0 0 8px 0;"><strong>🚫 Erreurs courantes :</strong></p>
-                    <ul style="margin: 0; padding-left: 20px;">
-                        <li>Choisir un transport sans bateau pour FAS, FOB, CFR, CIF (incoterms maritimes)</li>
-                        <li>Choisir le camion seul pour un trajet intercontinental (ex: France-USA)</li>
-                        <li>Utiliser l'étape 14 pour un DDP intra-européen (erreur fréquente !)</li>
-                        <li>Oublier l'étape 14 pour un DDP extra-européen</li>
-                        <li>Utiliser les étapes 13 et 14 pour un incoterm autre que DDP</li>
-                    </ul>
-                </div>
-            </div>
-            
-            <div class="tutorial-step" id="tutorial-step-4">
-                <h3>Étape 4 : Conseils</h3>
-                <p><strong>Mémorisez les règles générales :</strong></p>
-                <ul>
-                    <li><strong>E (EXW) :</strong> Vendeur fait presque rien. Acheteur fait tout.</li>
-                    <li><strong>F (FCA, FAS, FOB) :</strong> Transfert au départ. Vendeur s'occupe du départ, Acheteur de l'arrivée.<br>
-                    ⚓ <em>FAS et FOB sont des incoterms MARITIMES (bateau uniquement).</em><br>
-                    🚛 <em>FCA est MULTIMODAL (tous modes de transport).</em></li>
-                    <li><strong>C (CPT, CIP, CFR, CIF) :</strong> Vendeur paie le transport principal mais le risque est transféré tôt.<br>
-                    ⚓ <em>CFR et CIF sont des incoterms MARITIMES (bateau uniquement).</em><br>
-                    🚛 <em>CPT et CIP sont MULTIMODAUX (tous modes : bateau, avion, camion).</em></li>
-                    <li><strong>D (DAP, DPU, DDP) :</strong> Transfert à l'arrivée. Vendeur fait presque tout.<br>
-                    🇪🇺 <em><strong>DDP :</strong> Attention à la distinction intra-UE / extra-UE pour l'étape 14 !</em></li>
-                </ul>
-                <div style="margin-top: 15px; padding: 12px; background-color: #e7f3ff; border-left: 4px solid #0056b3; border-radius: 4px;">
-                    <p style="margin: 0 0 8px 0;"><strong>📚 Différence importante :</strong></p>
-                    <p style="margin: 0 0 5px 0;">⚓ <strong>Incoterms MARITIMES</strong> (FAS, FOB, CFR, CIF) : Bateau 🚢 uniquement</p>
-                    <p style="margin: 0;">🚛 <strong>Incoterms MULTIMODAUX</strong> (FCA, CPT, CIP, DAP, DPU, DDP) : Tous modes de transport (bateau 🚢, avion ✈️, camion 🚚)</p>
-                </div>
-                <div style="margin-top: 15px; padding: 12px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
-                    <p style="margin: 0 0 8px 0;"><strong>🇪🇺 Règle spéciale DDP :</strong></p>
-                    <p style="margin: 0 0 5px 0;"><strong>DDP intra-européen</strong> (ex: Allemagne → France) : Étapes 13 seulement (pas de droits de douane dans l'UE)</p>
-                    <p style="margin: 0;"><strong>DDP extra-européen</strong> (ex: Chine → France) : Étapes 13 ET 14 (droits de douane applicables)</p>
-                </div>
+                <p><strong>6. Corrigez :</strong> Pour retirer une étape placée par erreur, faites-la glisser de la chaîne vers la boîte à outils.</p>
             </div>
             
             <div class="tutorial-navigation">
                 <button id="prev-tutorial" class="tutorial-btn" disabled>Précédent</button>
-                <span id="tutorial-progress">1 / 4</span>
+                <span id="tutorial-progress">1 / 2</span>
                 <button id="next-tutorial" class="tutorial-btn">Suivant</button>
             </div>
         </div>
@@ -994,19 +1177,19 @@
                 <div id="example-1" class="example-scenario-container">
                     <div class="example-scenario">
                         <h3>📍 Situation</h3>
-                        <p><strong>Vous êtes :</strong> EXPORTATEUR basé à <strong>Pontarlier, France</strong></p>
-                        <p><strong>Votre client :</strong> Importateur à <strong>New York, États-Unis</strong></p>
+                        <p><strong>Vous êtes :</strong> EXPORTATEUR basé à <strong><img src="https://flagcdn.com/24x18/fr.png" alt="France" style="vertical-align: middle; margin-right: 4px; border-radius: 2px;"> Pontarlier, France</strong></p>
+                        <p><strong>Votre client :</strong> Importateur à <strong><img src="https://flagcdn.com/24x18/us.png" alt="États-Unis" style="vertical-align: middle; margin-right: 4px; border-radius: 2px;"> New York, États-Unis</strong></p>
                         <p><strong>Incoterm :</strong> <strong>DDP New York</strong> (Delivered Duty Paid)</p>
                         <p><em>En DDP, l'exportateur assume TOUTES les responsabilités, risques et frais jusqu'à la livraison finale chez l'importateur, y compris le dédouanement à l'import et les droits de douane.</em></p>
                     </div>
                 </div>
-                
+
                 <!-- Exemple 2 : Importateur EXW -->
                 <div id="example-2" class="example-scenario-container" style="display: none;">
                     <div class="example-scenario">
                         <h3>📍 Situation</h3>
-                        <p><strong>Vous êtes :</strong> IMPORTATEUR basé à <strong>Pontarlier, France</strong></p>
-                        <p><strong>Votre fournisseur :</strong> Exportateur à <strong>Shanghai, Chine</strong></p>
+                        <p><strong>Vous êtes :</strong> IMPORTATEUR basé à <strong><img src="https://flagcdn.com/24x18/fr.png" alt="France" style="vertical-align: middle; margin-right: 4px; border-radius: 2px;"> Pontarlier, France</strong></p>
+                        <p><strong>Votre fournisseur :</strong> Exportateur à <strong><img src="https://flagcdn.com/24x18/cn.png" alt="Chine" style="vertical-align: middle; margin-right: 4px; border-radius: 2px;"> Shanghai, Chine</strong></p>
                         <p><strong>Incoterm :</strong> <strong>EXW Shanghai</strong> (Ex Works)</p>
                         <p><em>En EXW, l'exportateur ne fait que mettre la marchandise à disposition. L'importateur assume TOUTES les responsabilités dès l'enlèvement chez le fournisseur.</em></p>
                     </div>
@@ -1107,7 +1290,9 @@ document.addEventListener('DOMContentLoaded', () => {
             { name: 'Prague', country: 'République tchèque', hasPort: false, hasAirport: true, zone: 'europe-est' },
             { name: 'Lisbonne', country: 'Portugal', hasPort: true, hasAirport: true, zone: 'europe-sud' },
             { name: 'Rome', country: 'Italie', hasPort: false, hasAirport: true, zone: 'europe-sud' },
-            { name: 'Dublin', country: 'Irlande', hasPort: true, hasAirport: true, zone: 'europe-nord' }
+            { name: 'Dublin', country: 'Irlande', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Helsinki', country: 'Finlande', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            { name: 'Sofia', country: 'Bulgarie', hasPort: false, hasAirport: true, zone: 'europe-est' }
         ]
     };
     
@@ -1219,12 +1404,34 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Pays de l'Union Européenne (noms en français pour cohérence avec la base de données)
     const europeanUnionCountries = [
-        'France', 'Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas', 
+        'France', 'Allemagne', 'Italie', 'Espagne', 'Belgique', 'Pays-Bas',
         'Luxembourg', 'Autriche', 'Portugal', 'Grèce', 'Irlande', 'Danemark',
         'Suède', 'Finlande', 'Pologne', 'République tchèque', 'Hongrie', 'Slovaquie',
         'Slovénie', 'Estonie', 'Lettonie', 'Lituanie', 'Croatie', 'Bulgarie', 'Roumanie'
     ];
-    
+
+    // Fonction pour obtenir le drapeau d'un pays (image SVG)
+    function getCountryFlag(country) {
+        const countryCodes = {
+            'France': 'fr', 'Allemagne': 'de', 'Italie': 'it', 'Espagne': 'es',
+            'Belgique': 'be', 'Pays-Bas': 'nl', 'Luxembourg': 'lu', 'Autriche': 'at',
+            'Portugal': 'pt', 'Grèce': 'gr', 'Irlande': 'ie', 'Danemark': 'dk',
+            'Suède': 'se', 'Finlande': 'fi', 'Pologne': 'pl', 'République tchèque': 'cz',
+            'Hongrie': 'hu', 'Slovaquie': 'sk', 'Slovénie': 'si', 'Estonie': 'ee',
+            'Lettonie': 'lv', 'Lituanie': 'lt', 'Croatie': 'hr', 'Bulgarie': 'bg',
+            'Roumanie': 'ro', 'Suisse': 'ch', 'Royaume-Uni': 'gb',
+            'États-Unis': 'us', 'Chine': 'cn', 'Japon': 'jp', 'Corée du Sud': 'kr',
+            'Inde': 'in', 'Brésil': 'br', 'Canada': 'ca', 'Australie': 'au',
+            'Singapour': 'sg', 'Émirats Arabes Unis': 'ae', 'Turquie': 'tr',
+            'Mexique': 'mx', 'Argentine': 'ar', 'Chili': 'cl', 'Afrique du Sud': 'za'
+        };
+        const code = countryCodes[country];
+        if (code) {
+            return `<img src="https://flagcdn.com/24x18/${code}.png" alt="${country}" style="vertical-align: middle; margin-right: 4px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.3);">`;
+        }
+        return '🌍';
+    }
+
     function isIntraEuropeanTrade(exporterCity, importerCity) {
         return europeanUnionCountries.includes(exporterCity.country) && 
                europeanUnionCountries.includes(importerCity.country);
@@ -1340,8 +1547,80 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
-        
+
+        // Ajouter des scénarios spéciaux avec contexte
+        const specialScenarios = generateSpecialScenarios();
+        scenarios.push(...specialScenarios);
+
         return scenarios;
+    }
+
+    // --- SCÉNARIOS SPÉCIAUX AVEC CONTEXTE ---
+    function generateSpecialScenarios() {
+        const specialScenarios = [];
+
+        // Scénario DAP Berlin EXPORTATEUR - Livraison urgente → transport aérien avec pré/post acheminement
+        const dapBerlinUrgent = generateScenarioWithContext(
+            'EXPORTATEUR', 'DAP',
+            { name: 'Berlin', country: 'Allemagne', hasPort: false, hasAirport: true, zone: 'europe-nord' },
+            "Votre client allemand a passé une commande urgente. Les délais sont très serrés et la marchandise doit arriver dans les 48h.",
+            'AIR'
+        );
+        if (dapBerlinUrgent) specialScenarios.push(dapBerlinUrgent);
+
+        // Scénario DPU Helsinki EXPORTATEUR - Livraison urgente → transport aérien avec pré/post acheminement
+        const dpuHelsinkiUrgent = generateScenarioWithContext(
+            'EXPORTATEUR', 'DPU',
+            { name: 'Helsinki', country: 'Finlande', hasPort: true, hasAirport: true, zone: 'europe-nord' },
+            "Commande urgente pour un salon professionnel à Helsinki. Le client a besoin de la marchandise sous 72h maximum.",
+            'AIR'
+        );
+        if (dpuHelsinkiUrgent) specialScenarios.push(dpuHelsinkiUrgent);
+
+        // Scénario DDP Sofia EXPORTATEUR - Livraison planifiée → transport routier direct sans pré/post
+        const ddpSofiaPlanifie = generateScenarioWithContext(
+            'EXPORTATEUR', 'DDP',
+            { name: 'Sofia', country: 'Bulgarie', hasPort: false, hasAirport: true, zone: 'europe-est' },
+            "Livraison planifiée plusieurs semaines à l'avance pour un client régulier. Aucune urgence particulière, optimisez les coûts.",
+            'ROAD'
+        );
+        if (ddpSofiaPlanifie) specialScenarios.push(ddpSofiaPlanifie);
+
+        return specialScenarios;
+    }
+
+    function generateScenarioWithContext(role, incotermCode, partnerCity, context, forcedTransportMode) {
+        const isExporter = role === 'EXPORTATEUR';
+        const incotermCity = partnerCity; // Pour DAP, DPU, DDP la ville incoterm est la destination
+        const playerLocation = 'Pontarlier, France';
+        const partnerLocation = `${partnerCity.name}, ${partnerCity.country}`;
+        const incoterm = `${incotermCode} ${incotermCity.name}`;
+
+        const exporterCity = isExporter ? { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false } : partnerCity;
+        const importerCity = isExporter ? partnerCity : { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false };
+
+        const incotermCityIsExporterCity = false;
+        const incotermCityIsPontarlier = false;
+
+        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier);
+
+        return {
+            id: `${role}-${incotermCode}-${incotermCity.name}-SPECIAL-${Date.now()}-${Math.random()}`,
+            role,
+            playerLocation,
+            partnerLocation,
+            incoterm,
+            correctOrder,
+            mainTransportMode: forcedTransportMode,
+            riskTransferAfterStep: riskStep,
+            costTransferAfterStep: costStep,
+            hints,
+            basePoints: 20,
+            incotermCityIsExporterCity,
+            exporterCity,
+            importerCity,
+            context // Le contexte spécial à afficher
+        };
     }
 
     function generateSingleScenario(role, incotermCode) {
@@ -1912,12 +2191,74 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentTutorialStep = 0;
 
     // --- FONCTIONS POUR CONSTRUIRE L'INTERFACE ---
+    // Noms des 14 étapes pour les labels
+    const stepNames = {
+        1: 'Emballage',
+        2: 'Douane Exp.',
+        3: 'Charg. pré-ach.',
+        4: 'Pré-ach.',
+        5: 'Déch. pré-ach.',
+        6: 'Charg. TP',
+        7: 'Transport Pr.',
+        8: 'Assurance',
+        9: 'Déch. TP',
+        10: 'Charg. post-ach.',
+        11: 'Post-ach.',
+        12: 'Déch. post-ach.',
+        13: 'Douane Imp.',
+        14: 'Droits/Taxes'
+    };
+
+    // Génère les labels des étapes dynamiquement selon le rôle
+    function buildStepLabels(isImport) {
+        const labelsContainer = document.getElementById('step-labels-container');
+        if (!labelsContainer) return;
+        labelsContainer.innerHTML = '';
+
+        // Spacer de début (pour aligner avec chain-point)
+        const startSpacer = document.createElement('div');
+        startSpacer.className = 'step-label-spacer';
+        labelsContainer.appendChild(startSpacer);
+
+        // Ordre des étapes selon le rôle :
+        // EXPORTATEUR: étapes 1→14 de gauche à droite (exportateur à gauche, importateur à droite)
+        // IMPORTATEUR: étapes 14→1 de gauche à droite (importateur à gauche, exportateur à droite)
+        const stepOrder = isImport ? [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+        stepOrder.forEach(stepNum => {
+            const label = document.createElement('div');
+            label.className = 'step-label';
+            label.innerHTML = `<span class="step-num">${stepNum}</span><span class="step-name">${stepNames[stepNum]}</span>`;
+            labelsContainer.appendChild(label);
+        });
+
+        // Spacer de fin
+        const endSpacer = document.createElement('div');
+        endSpacer.className = 'step-label-spacer';
+        labelsContainer.appendChild(endSpacer);
+    }
+
     function buildLogisticsChain(isImport) {
         chainContainer.innerHTML = '';
         const startIcon = isImport ? '🏬' : '🏭';
         const endIcon = isImport ? '🏭' : '🏬';
-        const startLabel = isImport ? 'Importateur (Vous)' : 'Exportateur (Vous)';
-        const endLabel = isImport ? 'Exportateur' : 'Importateur';
+
+        // Drapeaux basés sur le scénario actuel
+        let playerFlag = '🇫🇷'; // France par défaut (joueur)
+        let partnerFlag = '🌍';  // Par défaut
+
+        if (currentScenario) {
+            playerFlag = getCountryFlag('France');
+            const partnerCountry = isImport ? currentScenario.exporterCity.country : currentScenario.importerCity.country;
+            partnerFlag = getCountryFlag(partnerCountry);
+        }
+
+        const startLabel = isImport
+            ? `${playerFlag} Importateur (Vous)`
+            : `${playerFlag} Exportateur (Vous)`;
+        const endLabel = isImport
+            ? `${partnerFlag} Exportateur`
+            : `${partnerFlag} Importateur`;
 
         const startPoint = document.createElement('div');
         startPoint.className = 'chain-point';
@@ -2092,18 +2433,20 @@ document.addEventListener('DOMContentLoaded', () => {
     function populateAndShuffleToolbox() {
         toolbox.innerHTML = '';
         const allTemplates = itemTemplates.querySelectorAll('.draggable-item');
-        
+
         // TOUTES les étapes sont proposées pour développer l'esprit d'analyse
         allTemplates.forEach(template => {
             const clone = template.cloneNode(true);
             toolbox.appendChild(clone);
         });
-        
+
+        // Mélanger les vignettes pour faire réfléchir les étudiants
         shuffleToolbox();
     }
 
     function shuffleToolbox() {
-        const items = Array.from(toolbox.children);
+        const items = Array.from(toolbox.querySelectorAll('.draggable-item'));
+        // Mélange aléatoire (Fisher-Yates)
         for (let i = items.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             toolbox.appendChild(items[j]);
@@ -2175,13 +2518,19 @@ document.addEventListener('DOMContentLoaded', () => {
         buildLogisticsChain(isImport);
         calculateSnapPoints();
         setupResizableZones(isImport);
-        createStepNumbers(isImport);
+        buildStepLabels(isImport);
         
-        let scenarioHTML = `<p><strong>Votre Rôle :</strong> ${currentScenario.role} à ${currentScenario.playerLocation}.</p>`;
-        scenarioHTML += `<p><strong>Votre Partenaire :</strong> ${currentScenario.role === 'EXPORTATEUR' ? 'Client (Importateur)' : 'Fournisseur (Exportateur)'} à ${currentScenario.partnerLocation}.</p>`;
-        scenarioHTML += `<p><strong>Incoterm :</strong> ${currentScenario.incoterm}.</p>`;
+        const playerFlag = getCountryFlag('France');
+        const partnerFlag = getCountryFlag(currentScenario.role === 'EXPORTATEUR' ? currentScenario.importerCity.country : currentScenario.exporterCity.country);
+
+        let scenarioHTML = `<p><strong>Votre Rôle :</strong> ${currentScenario.role} à ${currentScenario.playerLocation} ${playerFlag}</p>`;
+        scenarioHTML += `<p><strong>Votre Partenaire :</strong> ${currentScenario.role === 'EXPORTATEUR' ? 'Client (Importateur)' : 'Fournisseur (Exportateur)'} à ${currentScenario.partnerLocation} ${partnerFlag}</p>`;
+        scenarioHTML += `<p><strong>Incoterm :</strong> <span style="color: var(--gold-light); font-size: 1.1em; font-weight: 700;">${currentScenario.incoterm}</span></p>`;
+        if (currentScenario.context) {
+            scenarioHTML += `<p style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.3); padding: 10px 12px; border-radius: 8px; font-size: 0.95em; margin: 10px 0;"><strong>📋 Contexte :</strong> ${currentScenario.context}</p>`;
+        }
         scenarioHTML += `<p><strong>Objectif :</strong> Placez les étapes logistiques dont vous êtes responsable et positionnez les curseurs de transfert.</p>`;
-        scenarioHTML += `<p style="background-color: #e7f3ff; padding: 8px; border-radius: 5px; font-size: 0.9em; margin-top: 10px;"><strong>💡 Rappel :</strong> Toutes les étapes (1-14) et tous les modes de transport sont proposés. Analysez bien pour ne choisir que ceux qui vous concernent !</p>`;
+        scenarioHTML += `<p style="background: rgba(243, 156, 18, 0.15); border: 1px solid rgba(243, 156, 18, 0.3); padding: 10px 12px; border-radius: 8px; font-size: 0.9em; margin-top: 12px;"><strong>💡 Rappel :</strong> Toutes les étapes (1-14) et tous les modes de transport sont proposés. Analysez bien pour ne choisir que ceux qui vous concernent !</p>`;
         scenarioText.innerHTML = scenarioHTML;
         
         populateAndShuffleToolbox();
@@ -2608,7 +2957,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const isImport = currentScenario.role === 'IMPORTATEUR';
             calculateSnapPoints();
             setupResizableZones(isImport);
-            createStepNumbers(isImport);
+            buildStepLabels(isImport);
             if (window.initV24Cursors) {
                 setTimeout(() => window.initV24Cursors(), 200);
             }
@@ -2618,6 +2967,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- INITIALISATION ---
     loadNewScenario();
     updateProgress();
+
+    // Ouvrir le tutoriel automatiquement uniquement la première fois
+    if (!localStorage.getItem('incoterms-tutorial-seen')) {
+        setTimeout(() => {
+            tutorialModal.style.display = 'block';
+            showTutorialStep(0);
+            localStorage.setItem('incoterms-tutorial-seen', 'true');
+        }, 500);
+    }
 });
 </script>
 
@@ -2992,18 +3350,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Créer tous les éléments d'étape (cachés)
         exampleChain.innerHTML = '';
         
-        // Ajouter le visuel de l'étudiant à gauche
+        // Ajouter le visuel de l'étudiant à gauche (toujours France)
+        const frFlag = '<img src="https://flagcdn.com/24x18/fr.png" alt="FR" style="vertical-align: middle; border-radius: 2px;">';
         const studentEndpoint = document.createElement('div');
         studentEndpoint.className = 'example-endpoint student';
         if (isImporter) {
             studentEndpoint.innerHTML = `
-                <div class="endpoint-icon">🏭</div>
-                <div class="endpoint-label">Importateur<br>(Vous)</div>
+                <div class="endpoint-icon">🏬</div>
+                <div class="endpoint-label">${frFlag}<br>Importateur<br>(Vous)</div>
             `;
         } else {
             studentEndpoint.innerHTML = `
                 <div class="endpoint-icon">🏭</div>
-                <div class="endpoint-label">Exportateur<br>(Vous)</div>
+                <div class="endpoint-label">${frFlag}<br>Exportateur<br>(Vous)</div>
             `;
         }
         exampleChain.appendChild(studentEndpoint);
@@ -3033,18 +3392,22 @@ document.addEventListener('DOMContentLoaded', () => {
             exampleChain.appendChild(stepEl);
         });
         
-        // Ajouter le visuel du partenaire à droite
+        // Ajouter le visuel du partenaire à droite (USA ou Chine selon l'exemple)
+        // Exemple 1 (exportateur) = USA, Exemple 2 (importateur) = Chine
+        const partnerFlag = isImporter
+            ? '<img src="https://flagcdn.com/24x18/cn.png" alt="CN" style="vertical-align: middle; border-radius: 2px;">'
+            : '<img src="https://flagcdn.com/24x18/us.png" alt="US" style="vertical-align: middle; border-radius: 2px;">';
         const partnerEndpoint = document.createElement('div');
         partnerEndpoint.className = 'example-endpoint partner';
         if (isImporter) {
             partnerEndpoint.innerHTML = `
                 <div class="endpoint-icon">🏭</div>
-                <div class="endpoint-label">Exportateur</div>
+                <div class="endpoint-label">${partnerFlag}<br>Exportateur</div>
             `;
         } else {
             partnerEndpoint.innerHTML = `
-                <div class="endpoint-icon">🏢</div>
-                <div class="endpoint-label">Importateur</div>
+                <div class="endpoint-icon">🏬</div>
+                <div class="endpoint-label">${partnerFlag}<br>Importateur</div>
             `;
         }
         exampleChain.appendChild(partnerEndpoint);
@@ -3245,13 +3608,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
-        // Demander le nom et prénom de l'étudiant
-        const studentName = prompt('Veuillez entrer votre nom et prénom :');
-        if (studentName === null || studentName.trim() === '') {
-            alert('Export annulé. Le nom et prénom sont requis pour générer le rapport.');
-            return;
-        }
-        
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({
             orientation: 'landscape',
@@ -3292,9 +3648,7 @@ document.addEventListener('DOMContentLoaded', () => {
             doc.setTextColor(255, 255, 255);
             doc.setFontSize(16);
             doc.setFont('helvetica', 'bold');
-            doc.text('Jeu Incoterms - Rapport de partie', margin, 12);
-            doc.setFontSize(11);
-            doc.text(`Étudiant : ${studentName.trim()}`, margin, 21);
+            doc.text('Jeu Incoterms - Rapport de partie', margin, 16);
             doc.setFontSize(10);
             doc.setFont('helvetica', 'normal');
             doc.text(`Partie ${index + 1} / ${gameHistory.length}`, pageWidth - margin - 30, 16);
@@ -3432,9 +3786,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         
         // Télécharger le PDF
-        // Nom du fichier avec nom de l'étudiant
-        const safeStudentName = studentName.trim().replace(/[^a-zA-Z0-9àâäéèêëïîôùûüç\s-]/g, '').replace(/\s+/g, '_');
-        doc.save(`incoterms_rapport_${safeStudentName}_${new Date().toISOString().slice(0,10)}.pdf`);
+        doc.save(`incoterms_rapport_${new Date().toISOString().slice(0,10)}.pdf`);
         alert(`✅ PDF exporté avec succès !\n${gameHistory.length} partie(s) exportée(s).`);
     });
     
