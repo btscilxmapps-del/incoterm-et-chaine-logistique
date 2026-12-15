@@ -273,6 +273,12 @@
             border-color: var(--gold);
             box-shadow: 0 4px 15px rgba(201, 162, 39, 0.3);
         }
+        /* Zone avec vignette posée : effet plus visible */
+        .drop-zone:has(.draggable-item) {
+            border: 2px solid rgba(201, 162, 39, 0.6);
+            background: rgba(201, 162, 39, 0.12);
+            box-shadow: 0 0 12px rgba(201, 162, 39, 0.35), inset 0 0 8px rgba(201, 162, 39, 0.1);
+        }
 
         /* --- ZONES GÉOGRAPHIQUES --- */
         #logistics-zones {
@@ -1050,7 +1056,7 @@
             </div>
 
             <div id="progress-container">
-                <div class="score-label">📊 Progression: <span id="progress-text">0/??</span></div>
+                <div class="score-label">📊 Progression: <span id="progress-text">0/66</span></div>
                 <div id="progress-bar">
                     <div id="progress-fill"></div>
                 </div>
@@ -1076,16 +1082,14 @@
                         <div class="cursor-badge" title="Transfert de RISQUE">⚠️</div>
                         <div class="cursor-line"></div>
                         <div class="cursor-label-bottom">
-                            <div style="font-size: 9px;">RISQUE</div>
-                            <div id="v24-badge-risk" style="font-size: 11px; font-weight: 800;">Ét. 0</div>
+                            <div id="v24-badge-risk" style="font-size: 10px; font-weight: 700; text-align: center;">RISQUE<br>après étape 0</div>
                         </div>
                     </div>
                     <div id="cost-cursor-v24" class="transfer-cursor-v24" style="left:0%;">
                         <div class="cursor-badge" title="Transfert de FRAIS">💰</div>
                         <div class="cursor-line"></div>
                         <div class="cursor-label-bottom">
-                            <div style="font-size: 9px;">FRAIS</div>
-                            <div id="v24-badge-cost" style="font-size: 11px; font-weight: 800;">Ét. 0</div>
+                            <div id="v24-badge-cost" style="font-size: 10px; font-weight: 700; text-align: center;">FRAIS<br>après étape 0</div>
                         </div>
                     </div>
                 </div>
@@ -1531,28 +1535,304 @@ document.addEventListener('DOMContentLoaded', () => {
         return validModes.includes(transportType);
     }
 
-    // --- FONCTION DE GÉNÉRATION DES SCÉNARIOS ---
+    // --- RÉFÉRENTIEL DES 66 SITUATIONS FIXES ---
+    // Valeurs exportateur (1-33) issues du référentiel v4 de Christian du 15/12/2026
+    const SCENARIOS_REFERENTIEL = [
+        // ===== SITUATIONS EXPORTATEUR (1-33) - Valeurs exactes du référentiel v4 =====
+        { id: 1, role: 'EXPORTATEUR', code: 'EXW', villeIncoterm: 'Pontarlier', partenaire: "Zurich, Suisse", isDirectRoad: true, isIntraEU: false,
+          fraisVendeur: [1], risquesVendeur: [1] },
+        { id: 2, role: 'EXPORTATEUR', code: 'EXW', villeIncoterm: 'Pontarlier', partenaire: "Milan, Italie", isDirectRoad: true, isIntraEU: true,
+          fraisVendeur: [1], risquesVendeur: [1] },
+        { id: 3, role: 'EXPORTATEUR', code: 'EXW', villeIncoterm: 'Pontarlier', partenaire: "Berlin, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1], risquesVendeur: [1] },
+        { id: 4, role: 'EXPORTATEUR', code: 'FCA', villeIncoterm: 'Pontarlier', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3], risquesVendeur: [1,2,3], requiredTransport: 'sea-air' },
+        { id: 5, role: 'EXPORTATEUR', code: 'FCA', villeIncoterm: 'Le Havre', partenaire: "Rotterdam, Pays-Bas", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4], risquesVendeur: [1,3,4] },
+        { id: 6, role: 'EXPORTATEUR', code: 'FCA', villeIncoterm: 'Paris CDG', partenaire: "Tokyo, Japon", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4], risquesVendeur: [1,2,3,4] },
+        { id: 7, role: 'EXPORTATEUR', code: 'FAS', villeIncoterm: 'Le Havre', partenaire: "New York, USA", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5], risquesVendeur: [1,2,3,4,5] },
+        { id: 8, role: 'EXPORTATEUR', code: 'FAS', villeIncoterm: 'Marseille', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5], risquesVendeur: [1,2,3,4,5] },
+        { id: 9, role: 'EXPORTATEUR', code: 'FAS', villeIncoterm: 'Le Havre', partenaire: "Singapour", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5], risquesVendeur: [1,2,3,4,5] },
+        { id: 10, role: 'EXPORTATEUR', code: 'FOB', villeIncoterm: 'Le Havre', partenaire: "Los Angeles, USA", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 11, role: 'EXPORTATEUR', code: 'FOB', villeIncoterm: 'Marseille', partenaire: "Hong Kong, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 12, role: 'EXPORTATEUR', code: 'FOB', villeIncoterm: 'Bordeaux', partenaire: "Tokyo, Japon", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 13, role: 'EXPORTATEUR', code: 'CPT', villeIncoterm: 'Milan', partenaire: "Milan, Italie", isDirectRoad: true, isIntraEU: true,
+          fraisVendeur: [1,6,7], risquesVendeur: [1,6] },
+        { id: 14, role: 'EXPORTATEUR', code: 'CPT', villeIncoterm: 'Shanghai', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7], risquesVendeur: [1,2,3,4,5,6], requiredTransport: 'sea-air' },
+        { id: 15, role: 'EXPORTATEUR', code: 'CPT', villeIncoterm: 'Dubai', partenaire: "Dubai, EAU", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 16, role: 'EXPORTATEUR', code: 'CIP', villeIncoterm: 'Munich', partenaire: "Munich, Allemagne", isDirectRoad: true, isIntraEU: true,
+          fraisVendeur: [1,6,7], risquesVendeur: [1,6] },
+        { id: 17, role: 'EXPORTATEUR', code: 'CIP', villeIncoterm: 'New York', partenaire: "New York, USA", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8], risquesVendeur: [1,2,3,4,5,6], requiredTransport: 'sea-air' },
+        { id: 18, role: 'EXPORTATEUR', code: 'CIP', villeIncoterm: 'Mumbai', partenaire: "Mumbai, Inde", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8], risquesVendeur: [1,2,3,4,5,6], requiredTransport: 'sea-air' },
+        { id: 19, role: 'EXPORTATEUR', code: 'CFR', villeIncoterm: 'Rotterdam', partenaire: "Rotterdam, Pays-Bas", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4,5,6,7], risquesVendeur: [1,3,4,5,6] },
+        { id: 20, role: 'EXPORTATEUR', code: 'CFR', villeIncoterm: 'Shanghai', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 21, role: 'EXPORTATEUR', code: 'CFR', villeIncoterm: 'Hambourg', partenaire: "Hambourg, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4,5,6,7], risquesVendeur: [1,3,4,5,6] },
+        { id: 22, role: 'EXPORTATEUR', code: 'CIF', villeIncoterm: 'Anvers', partenaire: "Anvers, Belgique", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4,5,6,7,8], risquesVendeur: [1,3,4,5,6] },
+        { id: 23, role: 'EXPORTATEUR', code: 'CIF', villeIncoterm: 'Tokyo', partenaire: "Tokyo, Japon", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 24, role: 'EXPORTATEUR', code: 'CIF', villeIncoterm: 'Singapour', partenaire: "Singapour", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8], risquesVendeur: [1,2,3,4,5,6] },
+        { id: 25, role: 'EXPORTATEUR', code: 'DAP', villeIncoterm: 'Zurich', partenaire: "Zurich, Suisse", isDirectRoad: true, isIntraEU: false,
+          fraisVendeur: [1,2,6,7,8], risquesVendeur: [1,2,6,7,8] },
+        { id: 26, role: 'EXPORTATEUR', code: 'DAP', villeIncoterm: 'Berlin', partenaire: "Berlin, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4,5,6,7,8,9,10,11], risquesVendeur: [1,3,4,5,6,7,8,9,10,11] },
+        { id: 27, role: 'EXPORTATEUR', code: 'DAP', villeIncoterm: 'Shanghai', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8,9,10,11], risquesVendeur: [1,2,3,4,5,6,7,8,9,10,11], requiredTransport: 'sea-air' },
+        { id: 28, role: 'EXPORTATEUR', code: 'DPU', villeIncoterm: 'Helsinki', partenaire: "Helsinki, Finlande", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,3,4,6,7,8,9,10,11,12], risquesVendeur: [1,3,4,6,7,8,9,10,11,12] },
+        { id: 29, role: 'EXPORTATEUR', code: 'DPU', villeIncoterm: 'Rotterdam', partenaire: "Rotterdam, Pays-Bas", isDirectRoad: true, isIntraEU: true,
+          fraisVendeur: [1,6,7,8,9], risquesVendeur: [1,6,7,8,9] },
+        { id: 30, role: 'EXPORTATEUR', code: 'DPU', villeIncoterm: 'Los Angeles', partenaire: "Los Angeles, USA", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8,9,10,11,12], risquesVendeur: [1,2,3,4,5,6,7,8,9,10,11,12] },
+        { id: 31, role: 'EXPORTATEUR', code: 'DDP', villeIncoterm: 'Bruxelles', partenaire: "Bruxelles, Belgique", isDirectRoad: false, isIntraEU: true,
+          fraisVendeur: [1,6,7,8], risquesVendeur: [1,6,7,8] },
+        { id: 32, role: 'EXPORTATEUR', code: 'DDP', villeIncoterm: 'Sofia', partenaire: "Sofia, Bulgarie", isDirectRoad: true, isIntraEU: true,
+          fraisVendeur: [1,6,7,8], risquesVendeur: [1,6,7,8] },
+        { id: 33, role: 'EXPORTATEUR', code: 'DDP', villeIncoterm: 'New York', partenaire: "New York, USA", isDirectRoad: false, isIntraEU: false,
+          fraisVendeur: [1,2,3,4,5,6,7,8,9,10,11,13,14], risquesVendeur: [1,2,3,4,5,6,7,8,9,10,11,13,14], requiredTransport: 'sea-air' },
+        // ===== SITUATIONS IMPORTATEUR (34-66) - Valeurs exactes du référentiel v4 =====
+        { id: 34, role: 'IMPORTATEUR', code: 'EXW', villeIncoterm: 'Zurich', partenaire: "Zurich, Suisse", isDirectRoad: true, isIntraEU: false,
+          fraisAcheteur: [2,6,7,8,9,13,14], risquesAcheteur: [2,6,7,8,9,13,14] },
+        { id: 35, role: 'IMPORTATEUR', code: 'EXW', villeIncoterm: 'Milan', partenaire: "Milan, Italie", isDirectRoad: true, isIntraEU: true,
+          fraisAcheteur: [2,6,7,8,9], risquesAcheteur: [2,6,7,8,9] },
+        { id: 36, role: 'IMPORTATEUR', code: 'EXW', villeIncoterm: 'Berlin', partenaire: "Berlin, Allemagne", isDirectRoad: true, isIntraEU: true,
+          fraisAcheteur: [2,6,7,8,9], risquesAcheteur: [2,6,7,8,9] },
+        { id: 37, role: 'IMPORTATEUR', code: 'FCA', villeIncoterm: 'Shanghai', partenaire: "Pékin, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [5,6,7,8,9,10,11,12,13,14], risquesAcheteur: [5,6,7,8,9,10,11,12,13,14], requiredTransport: 'sea-air' },
+        { id: 38, role: 'IMPORTATEUR', code: 'FCA', villeIncoterm: 'Francfort', partenaire: "Francfort, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [7,8,9], risquesAcheteur: [7,8,9] },
+        { id: 39, role: 'IMPORTATEUR', code: 'FCA', villeIncoterm: 'Istanbul', partenaire: "Ankara, Turquie", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [5,6,7,8,9,10,11,12,13,14], risquesAcheteur: [5,6,7,8,9,10,11,12,13,14], requiredTransport: 'sea-air' },
+        { id: 40, role: 'IMPORTATEUR', code: 'FAS', villeIncoterm: 'Shanghai', partenaire: "Canton, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [6,7,8,9,10,11,12,13,14], risquesAcheteur: [6,7,8,9,10,11,12,13,14] },
+        { id: 41, role: 'IMPORTATEUR', code: 'FAS', villeIncoterm: 'Rotterdam', partenaire: "Amsterdam, Pays-Bas", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [6,7,8,9,10,11,12], risquesAcheteur: [6,7,8,9,10,11,12] },
+        { id: 42, role: 'IMPORTATEUR', code: 'FAS', villeIncoterm: 'Hambourg', partenaire: "Berlin, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [6,7,8,9,10,11,12], risquesAcheteur: [6,7,8,9,10,11,12] },
+        { id: 43, role: 'IMPORTATEUR', code: 'FOB', villeIncoterm: 'Hong Kong', partenaire: "Hong Kong, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [7,8,9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 44, role: 'IMPORTATEUR', code: 'FOB', villeIncoterm: 'Gênes', partenaire: "Gênes, Italie", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [7,8,9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 45, role: 'IMPORTATEUR', code: 'FOB', villeIncoterm: 'Anvers', partenaire: "Bruxelles, Belgique", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [7,8,9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 46, role: 'IMPORTATEUR', code: 'CPT', villeIncoterm: 'Lyon', partenaire: "Berlin, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [8,9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 47, role: 'IMPORTATEUR', code: 'CPT', villeIncoterm: 'Le Havre', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [8,9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 48, role: 'IMPORTATEUR', code: 'CPT', villeIncoterm: 'Paris CDG', partenaire: "Dubai, EAU", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [8,9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 49, role: 'IMPORTATEUR', code: 'CIP', villeIncoterm: 'Marseille', partenaire: "Mumbai, Inde", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 50, role: 'IMPORTATEUR', code: 'CIP', villeIncoterm: 'Strasbourg', partenaire: "Francfort, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 51, role: 'IMPORTATEUR', code: 'CIP', villeIncoterm: 'Paris CDG', partenaire: "Tokyo, Japon", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 52, role: 'IMPORTATEUR', code: 'CFR', villeIncoterm: 'Le Havre', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [8,9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 53, role: 'IMPORTATEUR', code: 'CFR', villeIncoterm: 'Marseille', partenaire: "Tokyo, Japon", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [8,9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 54, role: 'IMPORTATEUR', code: 'CFR', villeIncoterm: 'Dunkerque', partenaire: "Hambourg, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [8,9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 55, role: 'IMPORTATEUR', code: 'CIF', villeIncoterm: 'Marseille', partenaire: "Singapour", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 56, role: 'IMPORTATEUR', code: 'CIF', villeIncoterm: 'Le Havre', partenaire: "Los Angeles, USA", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [9,10,11,12,13,14], risquesAcheteur: [7,8,9,10,11,12,13,14] },
+        { id: 57, role: 'IMPORTATEUR', code: 'CIF', villeIncoterm: 'Calais', partenaire: "Rotterdam, Pays-Bas", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [9,10,11,12], risquesAcheteur: [7,8,9,10,11,12] },
+        { id: 58, role: 'IMPORTATEUR', code: 'DAP', villeIncoterm: 'Pontarlier', partenaire: "Milan, Italie", isDirectRoad: true, isIntraEU: true,
+          fraisAcheteur: [12], risquesAcheteur: [12] },
+        { id: 59, role: 'IMPORTATEUR', code: 'DAP', villeIncoterm: 'Pontarlier', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [12,13,14], risquesAcheteur: [12,13,14] },
+        { id: 60, role: 'IMPORTATEUR', code: 'DAP', villeIncoterm: 'Strasbourg', partenaire: "Berlin, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [9,10,11,12], risquesAcheteur: [9,10,11,12] },
+        { id: 61, role: 'IMPORTATEUR', code: 'DPU', villeIncoterm: 'Pontarlier', partenaire: "Zurich, Suisse", isDirectRoad: true, isIntraEU: false,
+          fraisAcheteur: [13,14], risquesAcheteur: [13,14] },
+        { id: 62, role: 'IMPORTATEUR', code: 'DPU', villeIncoterm: 'Pontarlier', partenaire: "Istanbul, Turquie", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [13,14], risquesAcheteur: [13,14] },
+        { id: 63, role: 'IMPORTATEUR', code: 'DPU', villeIncoterm: 'Pontarlier', partenaire: "Hambourg, Allemagne", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [], risquesAcheteur: [] },
+        { id: 64, role: 'IMPORTATEUR', code: 'DDP', villeIncoterm: 'Pontarlier', partenaire: "Munich, Allemagne", isDirectRoad: true, isIntraEU: true,
+          fraisAcheteur: [12], risquesAcheteur: [12] },
+        { id: 65, role: 'IMPORTATEUR', code: 'DDP', villeIncoterm: 'Pontarlier', partenaire: "Vienne, Autriche", isDirectRoad: false, isIntraEU: true,
+          fraisAcheteur: [12], risquesAcheteur: [12] },
+        { id: 66, role: 'IMPORTATEUR', code: 'DDP', villeIncoterm: 'Pontarlier', partenaire: "Shanghai, Chine", isDirectRoad: false, isIntraEU: false,
+          fraisAcheteur: [12], risquesAcheteur: [12] },
+    ];
+
+    // --- FONCTION DE GÉNÉRATION DES SCÉNARIOS (66 SITUATIONS FIXES) ---
     function generateScenarios() {
-        const scenarios = [];
-        const incotermCodes = ['EXW', 'FCA', 'FAS', 'FOB', 'CPT', 'CIP', 'CFR', 'CIF', 'DAP', 'DPU', 'DDP'];
-        const roles = ['EXPORTATEUR', 'IMPORTATEUR'];
+        return SCENARIOS_REFERENTIEL.map(ref => {
+            const isExporter = ref.role === 'EXPORTATEUR';
+            const playerLocation = 'Pontarlier, France';
+            const partnerLocation = ref.partenaire;
+            const incoterm = `${ref.code} ${ref.villeIncoterm}`;
 
-        roles.forEach(role => {
-            incotermCodes.forEach(code => {
-                for (let i = 0; i < 3; i++) {
-                    const scenario = generateSingleScenario(role, code);
-                    if (scenario) {
-                        scenarios.push(scenario);
-                    }
+            // Extraire le nom de la ville partenaire
+            const partnerCityName = ref.partenaire.split(',')[0].trim();
+            const partnerCountry = ref.partenaire.split(',')[1] ? ref.partenaire.split(',')[1].trim() : '';
+
+            // Créer les objets ville
+            const partnerCity = {
+                name: partnerCityName,
+                country: partnerCountry,
+                hasPort: ['Shanghai', 'Hong Kong', 'Rotterdam', 'Hambourg', 'Anvers', 'Gênes', 'Singapore', 'Tokyo', 'Los Angeles', 'New York', 'Le Havre', 'Marseille', 'Bordeaux', 'Dunkerque', 'Calais'].includes(partnerCityName),
+                hasAirport: true
+            };
+
+            const incotermCity = {
+                name: ref.villeIncoterm,
+                country: ref.villeIncoterm === 'Pontarlier' ? 'France' : partnerCountry
+            };
+
+            const exporterCity = isExporter
+                ? { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false }
+                : partnerCity;
+            const importerCity = isExporter
+                ? partnerCity
+                : { name: 'Pontarlier', country: 'France', hasPort: false, hasAirport: false };
+
+            // Déterminer si ville incoterm = ville exportateur
+            const incotermCityIsExporterCity = isExporter
+                ? (ref.villeIncoterm === 'Pontarlier')
+                : (ref.villeIncoterm === partnerCityName);
+
+            const incotermCityIsPontarlier = (ref.villeIncoterm === 'Pontarlier');
+
+            // Déterminer le mode de transport
+            let mainTransportMode;
+            if (ref.isDirectRoad) {
+                mainTransportMode = 'ROAD';
+            } else if (['FAS', 'FOB', 'CFR', 'CIF'].includes(ref.code)) {
+                mainTransportMode = 'SEA';
+            } else {
+                mainTransportMode = ref.isIntraEU ? 'ROAD' : 'AIR';
+            }
+
+            // Si valeurs codées en dur (référentiel v4), les utiliser directement
+            let correctOrder, riskStep, costStep, hints;
+
+            if (ref.fraisVendeur && ref.risquesVendeur) {
+                // EXPORTATEUR: Valeurs exactes du référentiel v4
+                costStep = Math.max(...ref.fraisVendeur);
+                riskStep = Math.max(...ref.risquesVendeur);
+                correctOrder = ref.fraisVendeur.map(String);
+                hints = generateHintsForIncoterm(ref.code, riskStep, costStep);
+            } else if (ref.fraisAcheteur && ref.risquesAcheteur) {
+                // IMPORTATEUR: Valeurs exactes du référentiel v4
+                // Pour l'importateur, les étapes sont celles à SA charge (pas celles du vendeur)
+                if (ref.fraisAcheteur.length > 0) {
+                    costStep = Math.min(...ref.fraisAcheteur) - 1; // Transfert AVANT la première étape acheteur
+                    riskStep = Math.min(...ref.risquesAcheteur) - 1;
+                } else {
+                    // DDP intra-UE: aucune étape à charge de l'acheteur
+                    costStep = 14;
+                    riskStep = 14;
                 }
-            });
+                correctOrder = ref.fraisAcheteur.map(String);
+                hints = generateHintsForIncoterm(ref.code, riskStep, costStep);
+            } else {
+                // Fallback: utiliser la fonction existante
+                const rules = determineIncotermRules(
+                    ref.code,
+                    isExporter,
+                    incotermCityIsExporterCity,
+                    exporterCity,
+                    importerCity,
+                    incotermCityIsPontarlier,
+                    mainTransportMode
+                );
+                correctOrder = rules.correctOrder;
+                riskStep = rules.riskStep;
+                costStep = rules.costStep;
+                hints = rules.hints;
+            }
+
+            return {
+                id: `REF-${ref.id}`,
+                role: ref.role,
+                playerLocation,
+                partnerLocation,
+                incoterm,
+                correctOrder,
+                mainTransportMode,
+                requiredTransport: ref.requiredTransport || null, // 'sea-air' pour Maritime ou Air
+                riskTransferAfterStep: riskStep,
+                costTransferAfterStep: costStep,
+                hints,
+                basePoints: 20,
+                incotermCityIsExporterCity,
+                exporterCity,
+                importerCity,
+                isIntraEU: ref.isIntraEU,
+                isDirectRoad: ref.isDirectRoad
+            };
         });
+    }
 
-        // Ajouter des scénarios spéciaux avec contexte
-        const specialScenarios = generateSpecialScenarios();
-        scenarios.push(...specialScenarios);
-
-        return scenarios;
+    // Fonction pour générer les hints en fonction de l'incoterm
+    function generateHintsForIncoterm(code, riskStep, costStep) {
+        const hintsMap = {
+            'EXW': {
+                risk: "EXW : Le risque est transféré dès l'emballage terminé (étape 1). Le vendeur met simplement la marchandise à disposition.",
+                cost: "EXW : Les frais sont à la charge de l'acheteur dès l'emballage terminé (étape 1). C'est l'incoterm le plus avantageux pour le vendeur."
+            },
+            'FCA': {
+                risk: "FCA : Le risque est transféré à la remise au transporteur désigné au lieu convenu.",
+                cost: "FCA : Les frais sont transférés à la remise au transporteur désigné."
+            },
+            'FAS': {
+                risk: "FAS (Free Alongside Ship) : Incoterm MARITIME uniquement. Le risque est transféré quand la marchandise est placée le long du navire.",
+                cost: "FAS : Incoterm MARITIME. L'acheteur paie le chargement sur le navire."
+            },
+            'FOB': {
+                risk: "FOB (Free On Board) : Incoterm MARITIME uniquement. Le risque est transféré après le chargement principal, marchandise à bord du navire.",
+                cost: "FOB : Incoterm MARITIME. Les frais sont transférés après le chargement principal. Le vendeur paie jusqu'à ce que la marchandise soit à bord."
+            },
+            'CPT': {
+                risk: "CPT (Carriage Paid To) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal, mais le vendeur paie le transport.",
+                cost: "CPT : Incoterm MULTIMODAL. Les FRAIS sont transférés après le transport. Attention : risque et frais sont dissociés !"
+            },
+            'CIP': {
+                risk: "CIP (Carriage and Insurance Paid) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal.",
+                cost: "CIP : Incoterm MULTIMODAL. Les FRAIS incluent l'assurance. Le vendeur assure la marchandise pour le compte de l'acheteur."
+            },
+            'CFR': {
+                risk: "CFR (Cost and Freight) : Incoterm MARITIME. Le RISQUE est transféré à bord du navire, mais le vendeur paie le fret.",
+                cost: "CFR : Incoterm MARITIME. Les FRAIS sont transférés après le transport principal. Attention : risque et frais sont dissociés !"
+            },
+            'CIF': {
+                risk: "CIF (Cost, Insurance and Freight) : Incoterm MARITIME. Le RISQUE est transféré à bord du navire.",
+                cost: "CIF : Incoterm MARITIME. Les FRAIS incluent l'assurance et le fret. Attention : risque et frais sont dissociés !"
+            },
+            'DAP': {
+                risk: "DAP (Delivered At Place) : Le vendeur supporte les risques jusqu'à destination, avant déchargement.",
+                cost: "DAP : Le vendeur paie tous les frais jusqu'à destination, sauf le déchargement et les formalités d'import."
+            },
+            'DPU': {
+                risk: "DPU (Delivered at Place Unloaded) : Le vendeur supporte les risques jusqu'au déchargement à destination.",
+                cost: "DPU : Le vendeur paie tous les frais incluant le déchargement à destination."
+            },
+            'DDP': {
+                risk: "DDP (Delivered Duty Paid) : Le vendeur supporte TOUS les risques jusqu'à la livraison finale.",
+                cost: "DDP : Le vendeur paie TOUS les frais, y compris les droits et taxes. C'est l'incoterm le plus avantageux pour l'acheteur."
+            }
+        };
+        return hintsMap[code] || { risk: "", cost: "" };
     }
 
     // --- SCÉNARIOS SPÉCIAUX AVEC CONTEXTE ---
@@ -1602,7 +1882,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const incotermCityIsExporterCity = false;
         const incotermCityIsPontarlier = false;
 
-        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier);
+        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier, forcedTransportMode);
 
         return {
             id: `${role}-${incotermCode}-${incotermCity.name}-SPECIAL-${Date.now()}-${Math.random()}`,
@@ -1833,8 +2113,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Déterminer si la ville de l'incoterm est celle de l'étudiant (Pontarlier)
         const incotermCityIsPontarlier = (incotermCity.name === 'Pontarlier');
         
-        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier);
-        
+        const { correctOrder, riskStep, costStep, hints } = determineIncotermRules(incotermCode, isExporter, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier, mainTransportMode);
+
         return {
             id: `${role}-${incotermCode}-${incotermCity.name}-${Date.now()}-${Math.random()}`,
             role,
@@ -1897,11 +2177,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return 'ANY';
     }
 
-    function determineIncotermRules(code, isExport, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier = true) {
+    function determineIncotermRules(code, isExport, incotermCityIsExporterCity, exporterCity, importerCity, incotermCityIsPontarlier = true, transportMode = null) {
         let correctOrder = [], riskStep = -1, costStep = -1, hints = {};
-        
+
         // Vérifier si c'est du commerce intra-européen (pas de droits de douane dans l'UE)
         const isIntraEU = exporterCity && importerCity && isIntraEuropeanTrade(exporterCity, importerCity);
+
+        // Détecter si c'est une route directe (pas de pré/post acheminement)
+        // Route directe = transport routier entre pays européens proches
+        const isDirectRoad = transportMode === 'ROAD' || transportMode === 'road';
         
         /* NUMÉROTATION DES ÉTAPES (sens Exportateur → Importateur):
            1: Emballage
@@ -1923,14 +2207,21 @@ document.addEventListener('DOMContentLoaded', () => {
         */
         
         // Étapes douanières pour l'importateur (dépend du commerce intra/extra UE)
-        const importCustomsSteps = isIntraEU ? ['13'] : ['13', '14'];
+        // Intra-UE : pas de dédouanement import (13), mais réception finale (14) présente
+        // Extra-UE : dédouanement import (13) + droits et taxes (14)
+        const importCustomsSteps = isIntraEU ? ['14'] : ['13', '14'];
         
         if (code === 'EXW') {
             if (isExport) {
                 correctOrder = ['1'];
             } else {
                 // Importateur: toutes les étapes sauf emballage, plus douane import
-                correctOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+                // Intra-UE : pas de dédouanement export (étape 5)
+                if (isIntraEU) {
+                    correctOrder = ['2', '3', '4', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+                } else {
+                    correctOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
+                }
             }
             riskStep = 1; costStep = 1;
             hints = {
@@ -1939,46 +2230,53 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         } else if (code === 'FCA') {
             if (incotermCityIsExporterCity) {
-                // FCA ville de l'exportateur : transfert à l'étape 3
+                // FCA ville de l'exportateur (Pontarlier) : pas de pré-acheminement
                 if (isExport) {
-                    correctOrder = ['1', '2', '3'];
+                    // Extra-UE : inclut dédouanement export (étape 5)
+                    // Intra-UE : pas de dédouanement
+                    correctOrder = isIntraEU ? ['1'] : ['1', '5'];
                 } else {
                     correctOrder = ['4', '5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
                 }
-                riskStep = 3; costStep = 3;
+                riskStep = 1; costStep = isIntraEU ? 1 : 5;
                 hints = {
-                    risk: "FCA (ville exportateur) : Le risque est transféré après le chargement pré-acheminement (étape 3). La marchandise est remise au transporteur chez le vendeur.",
-                    cost: "FCA (ville exportateur) : Les frais sont transférés après le chargement pré-acheminement (étape 3)."
+                    risk: "FCA (ville exportateur) : Le risque est transféré dès la remise au transporteur chez le vendeur.",
+                    cost: "FCA (ville exportateur) : Les frais sont transférés à la remise au transporteur."
                 };
             } else {
-                // FCA autre ville du pays exportateur : transfert à l'étape 4
+                // FCA autre ville du pays exportateur : avec pré-acheminement
                 if (isExport) {
-                    correctOrder = ['1', '2', '3', '4'];
+                    // Extra-UE : inclut dédouanement export (étape 5)
+                    // Intra-UE : pas de dédouanement
+                    correctOrder = isIntraEU ? ['1', '2', '3', '4'] : ['1', '2', '3', '4', '5'];
                 } else {
                     correctOrder = ['5', '6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
                 }
-                riskStep = 4; costStep = 4;
+                riskStep = 4; costStep = isIntraEU ? 4 : 5;
                 hints = {
                     risk: "FCA (autre ville) : Le risque est transféré après le transport pré-acheminement (étape 4). La marchandise est livrée à un lieu convenu dans le pays du vendeur.",
-                    cost: "FCA (autre ville) : Les frais sont transférés après le transport pré-acheminement (étape 4)."
+                    cost: "FCA (autre ville) : Les frais sont transférés après le transport pré-acheminement."
                 };
             }
         } else if (code === 'FAS') {
             // Incoterm exclusivement maritime
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5'];
+                // Intra-UE : pas de dédouanement export (étape 5 devient étape 4)
+                correctOrder = isIntraEU ? ['1', '2', '3', '4'] : ['1', '2', '3', '4', '5'];
             } else {
                 correctOrder = ['6', '7', '8', '9', '10', '11', '12', ...importCustomsSteps];
             }
-            riskStep = 5; costStep = 5;
+            riskStep = isIntraEU ? 4 : 5;
+            costStep = isIntraEU ? 4 : 5;
             hints = {
-                risk: "FAS (Free Alongside Ship) : Incoterm MARITIME uniquement. Le risque est transféré après le déchargement pré-acheminement (étape 5), marchandise placée le long du navire.",
-                cost: "FAS : Incoterm MARITIME. Les frais sont transférés après le déchargement pré-acheminement (étape 5). L'acheteur paie le chargement sur le navire."
+                risk: "FAS (Free Alongside Ship) : Incoterm MARITIME uniquement. Le risque est transféré quand la marchandise est placée le long du navire.",
+                cost: "FAS : Incoterm MARITIME. L'acheteur paie le chargement sur le navire."
             };
         } else if (code === 'FOB') {
             // Incoterm exclusivement maritime
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6'];
+                // Intra-UE : pas de dédouanement export
+                correctOrder = isIntraEU ? ['1', '2', '3', '4', '6'] : ['1', '2', '3', '4', '5', '6'];
             } else {
                 correctOrder = ['7', '8', '9', '10', '11', '12', ...importCustomsSteps];
             }
@@ -1990,31 +2288,50 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (code === 'CPT') {
             // Incoterm multimodal - risque et frais dissociés
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7'];
+                if (isDirectRoad) {
+                    // Route directe (intra-UE) : pas de pré/post acheminement, pas de dédouanement
+                    correctOrder = ['1', '6', '7', '9'];
+                    riskStep = 6; costStep = 9;
+                } else {
+                    // Transport maritime/aérien avec pré/post acheminement
+                    // Intra-UE : pas de dédouanement export (étape 5)
+                    correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7', '9', '10', '11'] : ['1', '2', '3', '4', '5', '6', '7', '9', '10', '11'];
+                    riskStep = 6; costStep = 11;
+                }
             } else {
                 correctOrder = ['8', '9', '10', '11', '12', ...importCustomsSteps];
+                riskStep = 6; costStep = isDirectRoad ? 9 : 11;
             }
-            riskStep = 6; costStep = 7;
             hints = {
                 risk: "CPT (Carriage Paid To) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal (étape 6), mais le vendeur paie le transport.",
-                cost: "CPT : Incoterm MULTIMODAL. Les FRAIS sont transférés après le transport principal (étape 7). Attention : risque et frais sont dissociés !"
+                cost: "CPT : Incoterm MULTIMODAL. Les FRAIS sont transférés après le transport. Attention : risque et frais sont dissociés !"
             };
         } else if (code === 'CIP') {
             // Incoterm multimodal avec assurance - risque et frais dissociés
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8'];
+                if (isDirectRoad) {
+                    // Route directe (intra-UE) : pas de pré/post acheminement, pas de dédouanement
+                    correctOrder = ['1', '6', '7', '8', '9'];
+                    riskStep = 6; costStep = 9;
+                } else {
+                    // Transport maritime/aérien avec pré/post acheminement
+                    // Intra-UE : pas de dédouanement export (étape 5)
+                    correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7', '8', '9', '10', '11'] : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
+                    riskStep = 6; costStep = 11;
+                }
             } else {
                 correctOrder = ['9', '10', '11', '12', ...importCustomsSteps];
+                riskStep = 6; costStep = isDirectRoad ? 9 : 11;
             }
-            riskStep = 6; costStep = 8;
             hints = {
                 risk: "CIP (Carriage and Insurance Paid) : Incoterm MULTIMODAL. Le RISQUE est transféré tôt, après le chargement principal (étape 6).",
-                cost: "CIP : Incoterm MULTIMODAL. Les FRAIS incluent l'assurance et sont transférés après celle-ci (étape 8). Le vendeur assure la marchandise pour le compte de l'acheteur."
+                cost: "CIP : Incoterm MULTIMODAL. Les FRAIS incluent l'assurance. Le vendeur assure la marchandise pour le compte de l'acheteur."
             };
         } else if (code === 'CFR') {
             // Incoterm exclusivement maritime - risque et frais dissociés
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7'];
+                // Intra-UE : pas de dédouanement export (étape 5)
+                correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7'] : ['1', '2', '3', '4', '5', '6', '7'];
             } else {
                 correctOrder = ['8', '9', '10', '11', '12', ...importCustomsSteps];
             }
@@ -2026,7 +2343,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (code === 'CIF') {
             // Incoterm exclusivement maritime avec assurance - risque et frais dissociés
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8'];
+                // Intra-UE : pas de dédouanement export (étape 5)
+                correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7', '8'] : ['1', '2', '3', '4', '5', '6', '7', '8'];
             } else {
                 correctOrder = ['9', '10', '11', '12', ...importCustomsSteps];
             }
@@ -2038,11 +2356,23 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (code === 'DAP') {
             // Delivered At Place - vendeur livre presque tout
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
-                riskStep = 11; costStep = 11;
+                if (isDirectRoad) {
+                    // Route directe : pas de pré/post acheminement, avec dédouanement export si hors UE
+                    if (isIntraEU) {
+                        correctOrder = ['1', '6', '7', '8', '9'];
+                    } else {
+                        correctOrder = ['1', '5', '6', '7', '8', '9'];
+                    }
+                    riskStep = 9; costStep = 9;
+                } else {
+                    // Transport maritime/aérien avec pré/post acheminement
+                    // Intra-UE : pas de dédouanement export (étape 5)
+                    correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7', '8', '9', '10', '11'] : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
+                    riskStep = 11; costStep = 11;
+                }
                 hints = {
-                    risk: "DAP (Delivered At Place) : Le risque est transféré après le transport post-acheminement (étape 11). Le vendeur livre la marchandise prête à être déchargée.",
-                    cost: "DAP : Les frais sont transférés après le transport post-acheminement (étape 11). L'acheteur s'occupe du déchargement et des formalités d'import."
+                    risk: "DAP (Delivered At Place) : Le risque est transféré à destination, avant déchargement. Le vendeur livre la marchandise prête à être déchargée.",
+                    cost: "DAP : Les frais sont transférés à destination, avant déchargement. L'acheteur s'occupe du déchargement et des formalités d'import."
                 };
             } else {
                 // IMPORTATEUR
@@ -2069,11 +2399,24 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (code === 'DPU') {
             // Delivered at Place Unloaded - vendeur décharge aussi
             if (isExport) {
-                correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
-                riskStep = 12; costStep = 12;
+                if (isDirectRoad) {
+                    // Route directe : pas de pré/post acheminement
+                    // Intra-UE : pas de dédouanement export
+                    if (isIntraEU) {
+                        correctOrder = ['1', '6', '7', '8', '9'];
+                    } else {
+                        correctOrder = ['1', '5', '6', '7', '8', '9'];
+                    }
+                    riskStep = 9; costStep = 9;
+                } else {
+                    // Transport maritime/aérien avec pré/post acheminement
+                    // Intra-UE : pas de dédouanement export (étape 5)
+                    correctOrder = isIntraEU ? ['1', '2', '3', '4', '6', '7', '8', '9', '10', '11', '12'] : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+                    riskStep = 12; costStep = 12;
+                }
                 hints = {
-                    risk: "DPU (Delivered at Place Unloaded) : Le risque est transféré après le déchargement post-acheminement (étape 12). Le vendeur décharge la marchandise.",
-                    cost: "DPU : Les frais sont transférés après le déchargement post-acheminement (étape 12). L'acheteur ne s'occupe que des formalités d'import."
+                    risk: "DPU (Delivered at Place Unloaded) : Le risque est transféré après le déchargement à destination. Le vendeur décharge la marchandise.",
+                    cost: "DPU : Les frais sont transférés après le déchargement. L'acheteur ne s'occupe que des formalités d'import."
                 };
             } else {
                 // IMPORTATEUR
@@ -2102,23 +2445,34 @@ document.addEventListener('DOMContentLoaded', () => {
             // Delivered Duty Paid - vendeur fait tout (ou presque)
             // ATTENTION: Le déchargement final (étape 12) n'est PAS inclus sauf si DDP Unloaded
             if (isExport) {
-                if (isIntraEU) {
-                    // Commerce intra-UE : pas de droits et taxes (étape 14), mais formalités douane (étape 13) oui
-                    correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13'];
-                    riskStep = 13; costStep = 13;
-                    hints = {
-                        risk: "DDP intra-UE : Le risque est transféré après les formalités douane import (étape 13). Pas de droits de douane dans l'UE !",
-                        cost: "DDP intra-UE : Les frais sont transférés après les formalités douane import (étape 13). L'étape 14 (droits et taxes) N'EXISTE PAS pour le commerce intra-européen. Le déchargement (ét. 12) reste à la charge de l'acheteur."
-                    };
+                if (isDirectRoad) {
+                    // Route directe : pas de pré/post acheminement
+                    if (isIntraEU) {
+                        correctOrder = ['1', '6', '7', '8', '9', '13'];
+                        riskStep = 13; costStep = 13;
+                    } else {
+                        correctOrder = ['1', '5', '6', '7', '8', '9', '13', '14'];
+                        riskStep = 14; costStep = 14;
+                    }
                 } else {
-                    // Commerce extra-UE : droits et taxes import (étape 14) obligatoires
-                    correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14'];
-                    riskStep = 14; costStep = 14;
-                    hints = {
-                        risk: "DDP extra-UE : Le risque est transféré après les droits et taxes import (étape 14). Le vendeur assume TOUS les risques.",
-                        cost: "DDP extra-UE : Les frais sont transférés après les droits et taxes import (étape 14). Le vendeur paie TOUT y compris les droits de douane. Seul le déchargement final (ét. 12) reste à la charge de l'acheteur."
-                    };
+                    // Transport maritime/aérien avec pré/post acheminement
+                    // Intra-UE : pas de dédouanement export (étape 5)
+                    if (isIntraEU) {
+                        correctOrder = ['1', '2', '3', '4', '6', '7', '8', '9', '10', '11', '13'];
+                        riskStep = 13; costStep = 13;
+                    } else {
+                        correctOrder = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14'];
+                        riskStep = 14; costStep = 14;
+                    }
                 }
+                hints = {
+                    risk: isIntraEU ?
+                        "DDP intra-UE : Le risque est transféré après les formalités douane import (étape 13). Pas de droits de douane dans l'UE !" :
+                        "DDP extra-UE : Le risque est transféré après les droits et taxes import (étape 14). Le vendeur assume TOUS les risques.",
+                    cost: isIntraEU ?
+                        "DDP intra-UE : Les frais sont transférés après les formalités douane import (étape 13). Le déchargement reste à la charge de l'acheteur." :
+                        "DDP extra-UE : Les frais sont transférés après les droits et taxes import (étape 14). Le vendeur paie TOUT y compris les droits de douane."
+                };
             } else {
                 // IMPORTATEUR en DDP : déchargement final + formalités douane import (+ droits/taxes si hors UE)
                 // ATTENTION : Les transferts de risque et de frais sont DIFFÉRENTS !
@@ -2529,6 +2883,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (currentScenario.context) {
             scenarioHTML += `<p style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.3); padding: 10px 12px; border-radius: 8px; font-size: 0.95em; margin: 10px 0;"><strong>📋 Contexte :</strong> ${currentScenario.context}</p>`;
         }
+        // isIntraEU pris en compte dans le calcul des étapes et le corrigé (pas d'affichage - l'étudiant doit réfléchir)
         scenarioHTML += `<p><strong>Objectif :</strong> Placez les étapes logistiques dont vous êtes responsable et positionnez les curseurs de transfert.</p>`;
         scenarioHTML += `<p style="background: rgba(243, 156, 18, 0.15); border: 1px solid rgba(243, 156, 18, 0.3); padding: 10px 12px; border-radius: 8px; font-size: 0.9em; margin-top: 12px;"><strong>💡 Rappel :</strong> Toutes les étapes (1-14) et tous les modes de transport sont proposés. Analysez bien pour ne choisir que ceux qui vous concernent !</p>`;
         scenarioText.innerHTML = scenarioHTML;
@@ -2608,7 +2963,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     // Mettre à jour le badge
                     const badgeRisk = document.getElementById('v24-badge-risk');
-                    if (badgeRisk) badgeRisk.textContent = 'Ét. ' + displayRiskStep;
+                    if (badgeRisk) badgeRisk.innerHTML = 'RISQUE<br>après étape ' + displayRiskStep;
                 }
                 
                 if (costDrop) {
@@ -2618,7 +2973,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     // Mettre à jour le badge
                     const badgeCost = document.getElementById('v24-badge-cost');
-                    if (badgeCost) badgeCost.textContent = 'Ét. ' + displayCostStep;
+                    if (badgeCost) badgeCost.innerHTML = 'FRAIS<br>après étape ' + displayCostStep;
                 }
                 
                 // Mettre à jour les curseurs legacy pour la validation (avec la transformation pour importateur)
@@ -2769,12 +3124,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     lastValidationErrors.push(`Erreur : En DDP (importateur), le vendeur s'occupe des formalités douanières. Vous n'avez que le déchargement final (étape 12) à effectuer.`);
                 }
             } else {
-                // Autres incoterms : l'importateur doit faire les formalités d'import
-                if (!playerOrder.includes('13')) {
-                    lastValidationErrors.push(`Erreur : En tant qu'importateur avec ${incotermCode}, vous devez effectuer les "Formalités douane import" (étape 13).`);
+                // Autres incoterms : l'importateur doit faire les formalités d'import (sauf intra-UE)
+                if (!isIntraEU && !playerOrder.includes('13')) {
+                    lastValidationErrors.push(`Erreur : En tant qu'importateur hors UE avec ${incotermCode}, vous devez effectuer les "Formalités douane import" (étape 13).`);
                 }
                 if (!isIntraEU && !playerOrder.includes('14')) {
                     lastValidationErrors.push(`Erreur : En tant qu'importateur hors UE avec ${incotermCode}, vous devez payer les "Droits et taxes import" (étape 14).`);
+                }
+                // Intra-UE : vérifier que les étapes 13 et 14 ne sont PAS incluses
+                if (isIntraEU && playerOrder.includes('13')) {
+                    lastValidationErrors.push(`Erreur : Pour le commerce intra-européen (${currentScenario.exporterCity.country} ↔ ${currentScenario.importerCity.country}), l'étape 13 "Formalités douane import" ne doit PAS être incluse (pas de douane dans l'UE).`);
                 }
                 if (isIntraEU && playerOrder.includes('14')) {
                     lastValidationErrors.push(`Erreur : Pour le commerce intra-européen (${currentScenario.exporterCity.country} ↔ ${currentScenario.importerCity.country}), l'étape 14 "Droits et taxes import" ne doit PAS être incluse (pas de droits de douane dans l'UE).`);
@@ -2785,12 +3144,22 @@ document.addEventListener('DOMContentLoaded', () => {
         // Vérification du mode de transport
         const maritimeIncoterms = ['FAS', 'FOB', 'CFR', 'CIF'];
         const mainTransportItem = document.querySelector('#logistics-chain .drop-zone .draggable-item[data-step="7"]');
-        
+
         if (mainTransportItem) {
             const transportType = mainTransportItem.dataset.transport; // 'road', 'air', 'sea', 'sea-air', 'sea-road', 'air-road', 'all'
-            
+
+            // Si un transport spécifique est requis (ex: 'sea-air' pour Maritime ou Air)
+            if (currentScenario.requiredTransport) {
+                if (transportType !== currentScenario.requiredTransport) {
+                    if (currentScenario.requiredTransport === 'sea-air') {
+                        lastValidationErrors.push(`Erreur : Cette situation permet le transport maritime OU aérien. Utilisez la vignette 🚢✈️ (Bateau / Avion) pour indiquer les deux possibilités.`);
+                    } else {
+                        lastValidationErrors.push(`Erreur : Le mode de transport sélectionné n'est pas correct pour cette situation.`);
+                    }
+                }
+            }
             // Pour les incoterms maritimes, seul le bateau (ou combinaisons incluant le bateau) est accepté
-            if (maritimeIncoterms.includes(incotermCode)) {
+            else if (maritimeIncoterms.includes(incotermCode)) {
                 if (transportType !== 'sea' && transportType !== 'sea-air' && transportType !== 'sea-road' && transportType !== 'all') {
                     lastValidationErrors.push(`Erreur : L'incoterm ${incotermCode} est exclusivement maritime. Le transport principal doit inclure le bateau 🚢.`);
                 }
@@ -2798,7 +3167,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Pour les autres incoterms, vérifier la cohérence géographique
                 if (currentScenario.exporterCity && currentScenario.importerCity) {
                     const validModes = determineValidTransportModes(currentScenario.exporterCity, currentScenario.importerCity);
-                    
+
                     if (!isTransportValid(transportType, validModes)) {
                         // Construire le message d'erreur selon les modes valides
                         let validModesText = '';
@@ -2811,7 +3180,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         } else {
                             validModesText = 'camion 🚚, avion ✈️ ou bateau 🚢';
                         }
-                        
+
                         lastValidationErrors.push(`Erreur de géographie : Entre ${currentScenario.exporterCity.country} et ${currentScenario.importerCity.country}, le transport principal doit être par ${validModesText}.`);
                     }
                 }
@@ -3011,26 +3380,34 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateBadgeAndDatasets(cursorEl, percent){
-    const centers = getDropCentersPercent();
-    const idx = nearestIndex(percent, centers);
-    
     const drops = Array.from(document.querySelectorAll(dropsSelector));
-    let displayStep = 0;
-    
-    if (idx === 0) {
-      displayStep = 0;
-    } else if (idx > 0 && idx <= drops.length) {
-      const dropZone = drops[idx - 1];
-      if (dropZone) {
-        displayStep = parseInt(dropZone.dataset.position) || 0;
+    const parent = document.getElementById('transfer-cursors-container-v24');
+    const parentRect = parent.getBoundingClientRect();
+
+    // Convertir le pourcentage en position X absolue
+    const cursorX = parentRect.left + (percent / 100) * parentRect.width;
+
+    // Trouver la drop zone la plus proche
+    let bestDrop = null;
+    let bestDist = Infinity;
+
+    drops.forEach(d => {
+      const r = d.getBoundingClientRect();
+      const dropCenterX = (r.left + r.right) / 2;
+      const dist = Math.abs(dropCenterX - cursorX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDrop = d;
       }
-    } else if (idx > drops.length) {
-      const lastDrop = drops[drops.length - 1];
-      displayStep = lastDrop ? parseInt(lastDrop.dataset.position) || 14 : 14;
+    });
+
+    let displayStep = 0;
+    if (bestDrop) {
+      displayStep = parseInt(bestDrop.dataset.position) || 0;
     }
-    
+
     if(cursorEl===cursorRisk){
-      badgeRisk.textContent = 'Ét. ' + displayStep;
+      badgeRisk.innerHTML = 'RISQUE<br>après étape ' + displayStep;
       const legacy = document.getElementById('risk-cursor');
       if(legacy) {
         const isImport = window.currentScenario && window.currentScenario.role === 'IMPORTATEUR';
@@ -3038,7 +3415,7 @@ document.addEventListener('DOMContentLoaded', () => {
         legacy.dataset.step = String(mappedStep);
       }
     } else if(cursorEl===cursorCost){
-      badgeCost.textContent = 'Ét. ' + displayStep;
+      badgeCost.innerHTML = 'FRAIS<br>après étape ' + displayStep;
       const legacy = document.getElementById('cost-cursor');
       if(legacy) {
         const isImport = window.currentScenario && window.currentScenario.role === 'IMPORTATEUR';
@@ -3074,14 +3451,39 @@ document.addEventListener('DOMContentLoaded', () => {
     function up(e){
       if(!dragging) return;
       dragging=false;
-      const percent = parseFloat(cursorEl.style.left.replace('%','')) || 0;
-      const centers = getDropCentersPercent();
-      const idx = nearestIndex(percent, centers);
-      const snap = centers[idx];
-      cursorEl.style.transition = 'left 180ms cubic-bezier(.2,.9,.3,1)';
-      cursorEl.style.left = snap + '%';
-      cursorEl.setAttribute('data-percent', String(snap));
-      updateBadgeAndDatasets(cursorEl, snap);
+
+      // Trouver la drop zone la plus proche basée sur la position actuelle du curseur
+      const cursorRect = cursorEl.getBoundingClientRect();
+      const cursorCenterX = cursorRect.left + cursorRect.width / 2;
+
+      const drops = Array.from(document.querySelectorAll(dropsSelector));
+      const parent = document.getElementById('transfer-cursors-container-v24');
+      const parentRect = parent.getBoundingClientRect();
+
+      let bestDrop = null;
+      let bestDist = Infinity;
+
+      drops.forEach(d => {
+        const r = d.getBoundingClientRect();
+        const dropCenterX = (r.left + r.right) / 2;
+        const dist = Math.abs(dropCenterX - cursorCenterX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestDrop = d;
+        }
+      });
+
+      // Snap exactement au centre de la drop zone trouvée
+      if (bestDrop) {
+        const dropRect = bestDrop.getBoundingClientRect();
+        const dropCenterX = (dropRect.left + dropRect.right) / 2;
+        const snap = ((dropCenterX - parentRect.left) / parentRect.width) * 100;
+
+        cursorEl.style.transition = 'left 180ms cubic-bezier(.2,.9,.3,1)';
+        cursorEl.style.left = snap + '%';
+        cursorEl.setAttribute('data-percent', String(snap));
+        updateBadgeAndDatasets(cursorEl, snap);
+      }
     }
     cursorEl.addEventListener('mousedown', down);
     document.addEventListener('mousemove', move);
@@ -3127,7 +3529,7 @@ document.addEventListener('DOMContentLoaded', () => {
         '4': { icon: '🚚', label: 'Transport Pré-ach.', fullLabel: 'Transport pré-acheminement' },
         '5': { icon: '⬇️', label: 'Déch. Pré-ach.', fullLabel: 'Déchargement pré-acheminement' },
         '6': { icon: '⬆️', label: 'Charg. Principal', fullLabel: 'Chargement transport principal' },
-        '7': { icon: '🚢', label: 'Transport Principal', fullLabel: 'Transport principal (maritime/aérien)' },
+        '7': { icon: '🚢✈️', label: 'Transport Principal', fullLabel: 'Transport principal (maritime/aérien)' },
         '8': { icon: '🛡️', label: 'Assurance', fullLabel: 'Assurance transport' },
         '9': { icon: '⬇️', label: 'Déch. Principal', fullLabel: 'Déchargement transport principal' },
         '10': { icon: '⬆️', label: 'Charg. Post-ach.', fullLabel: 'Chargement post-acheminement' },
@@ -3156,7 +3558,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '4': "🚚 <strong>Étape 4 - Transport pré-acheminement :</strong> Le camion transporte la marchandise de Pontarlier jusqu'au port du Havre ou à l'aéroport de Paris.",
                 '5': "⬇️ <strong>Étape 5 - Déchargement pré-acheminement :</strong> La marchandise est déchargée au port/aéroport, prête pour le transport principal.",
                 '6': "⬆️ <strong>Étape 6 - Chargement principal :</strong> Vous chargez la marchandise sur le navire ou l'avion à destination des États-Unis.",
-                '7': "🚢 <strong>Étape 7 - Transport principal :</strong> La marchandise traverse l'océan Atlantique par bateau (ou par avion).",
+                '7': "🚢✈️ <strong>Étape 7 - Transport principal :</strong> La marchandise traverse l'océan Atlantique par bateau ou par avion.",
                 '8': "🛡️ <strong>Étape 8 - Assurance :</strong> Vous souscrivez une assurance transport pour couvrir les risques pendant le voyage.",
                 '9': "⬇️ <strong>Étape 9 - Déchargement principal :</strong> La marchandise est déchargée au port de New York.",
                 '10': "⬆️ <strong>Étape 10 - Chargement post-acheminement :</strong> Vous chargez la marchandise sur le camion qui va la livrer chez le client.",
